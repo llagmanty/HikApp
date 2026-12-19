@@ -51,3 +51,36 @@ struct WorkoutPlanTests {
         #expect(batches.map(\.count) == [500, 500, 203])
     }
 }
+
+@Suite("Watch link")
+struct WatchLinkTests {
+    @Test func messageRoundTrips() throws {
+        let message = WorkoutLinkMessage(distance: 1_234.5, units: UnitSystem.imperial.rawValue)
+        let decoded = try #require(WorkoutLinkMessage.decoded(from: message.encoded()))
+        #expect(decoded == message)
+        #expect(WorkoutLinkMessage.decoded(from: Data("nonsense".utf8)) == nil)
+    }
+
+    @Test func sessionStatesMapToRecording() {
+        #expect(WorkoutLinkEvent(.running) == .running)
+        #expect(WorkoutLinkEvent(.paused) == .paused)
+        #expect(WorkoutLinkEvent(.stopped) == .ended)
+        #expect(WorkoutLinkEvent(.ended) == .ended)
+        #expect(WorkoutLinkEvent(.prepared) == nil)
+        #expect(WorkoutLinkEvent(.notStarted) == nil)
+    }
+
+    @Test func eventsWithoutASessionChangeNothing() {
+        let recorder = SessionRecorder(checkpointURL: FileManager.default.temporaryDirectory
+            .appendingPathComponent("watchlink-\(UUID().uuidString).json"))
+        let link = WatchLink(recorder: recorder)
+        link.apply(.paused)
+        link.apply(.running)
+        link.apply(.ended)
+        #expect(recorder.state == .idle)
+        #expect(link.endRequested == false)
+        #expect(link.isConnected == false)
+        // Nothing to send to without a Watch.
+        link.share(distance: 500, units: .metric)
+    }
+}

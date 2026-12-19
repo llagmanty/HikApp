@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject var healthKitManager: HealthKitManager
     @EnvironmentObject var weatherManager: WeatherManager
     @Environment(SessionRecorder.self) private var recorder
+    @Environment(WatchLink.self) private var watchLink
     @State private var showingActiveHike = false
     @State private var unfinished: SessionCheckpoint?
     @State private var recoveredSession: HikingSession?
@@ -70,6 +71,7 @@ struct HomeView: View {
             ActiveHikeView()
                 .modelContext(context)
                 .environment(recorder)
+                .environment(watchLink)
                 .environmentObject(locationManager)
                 .environmentObject(healthKitManager)
                 .environmentObject(weatherManager)
@@ -117,6 +119,10 @@ struct HomeView: View {
         #endif
         .onAppear {
             // Back on screen with a session still running (for example after the phone was locked).
+            if recorder.isActive { showingActiveHike = true }
+        }
+        // A session started on the Watch: show it here too.
+        .onChange(of: watchLink.startCount) { _, _ in
             if recorder.isActive { showingActiveHike = true }
         }
         #if DEBUG && targetEnvironment(simulator)
@@ -249,8 +255,10 @@ struct HomeView: View {
 }
 
 #Preview {
+    let recorder = SessionRecorder()
     HomeView()
-        .environment(SessionRecorder())
+        .environment(recorder)
+        .environment(WatchLink(recorder: recorder))
         .environmentObject(LocationManager())
         .environmentObject(HealthKitManager())
         .environmentObject(WeatherManager())

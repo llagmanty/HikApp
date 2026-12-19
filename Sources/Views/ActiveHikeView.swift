@@ -4,6 +4,7 @@ import CoreLocation
 
 struct ActiveHikeView: View {
     @Environment(SessionRecorder.self) private var recorder
+    @Environment(WatchLink.self) private var watchLink
     @EnvironmentObject var healthKitManager: HealthKitManager
     @EnvironmentObject var weatherManager: WeatherManager
     @Environment(\.dismiss) private var dismiss
@@ -35,8 +36,9 @@ struct ActiveHikeView: View {
             VStack(spacing: 0) {
                 IslandPill(
                     recorder: recorder,
-                    heartRate: healthKitManager.currentHeartRate,
-                    calories: healthKitManager.activeCalories,
+                    // The Watch's live reading when it is connected, otherwise what Health has.
+                    heartRate: watchLink.heartRate ?? healthKitManager.currentHeartRate,
+                    calories: max(watchLink.activeCalories ?? 0, healthKitManager.activeCalories),
                     temperature: WeatherManager.isEnabled ? weatherManager.temperature?.formatted(units) : nil,
                     units: units
                 )
@@ -62,6 +64,14 @@ struct ActiveHikeView: View {
             await weatherManager.fetchIfNeeded(for: loc)
         }
         .onAppear(perform: beginSession)
+        // Keep the Watch's distance the same as the iPhone's.
+        .onChange(of: recorder.distance) { _, distance in
+            watchLink.share(distance: distance, units: units)
+        }
+        // The session was ended on the Watch.
+        .onChange(of: watchLink.endRequested, initial: true) { _, requested in
+            if requested { finishSession() }
+        }
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: TourDriver.shared.finishActiveSession) { _, finish in
             if finish { finishSession() }
@@ -182,8 +192,9 @@ struct ActiveHikeView: View {
     // MARK: - Session lifecycle
 
     private func beginSession() {
-        guard recorder.state == .idle else { return }
-        recorder.start()
+        // Already recording when the session was started on the Watch.
+        let startedHere = recorder.state == .idle
+        if startedHere { recorder.start() }
         let startTime = recorder.startDate ?? .now
         #if DEBUG && targetEnvironment(simulator)
         // The screenshot tour should not stop at the Health permission sheet.
@@ -194,6 +205,8 @@ struct ActiveHikeView: View {
             let authorized = await healthKitManager.requestAuthorization()
             if authorized {
                 healthKitManager.startObserving(from: startTime)
+                // With a Watch, it joins in and gives the heart rate.
+                if startedHere { watchLink.startWatchApp() }
             }
         }
     }
@@ -201,13 +214,17 @@ struct ActiveHikeView: View {
     private func togglePause() {
         if recorder.state == .paused {
             recorder.resume()
+            watchLink.resume()
         } else {
             recorder.pause()
+            watchLink.pause()
         }
         pauseToggles += 1
     }
 
     private func finishSession() {
+        watchLink.endRequested = false
+        watchLink.end()
         healthKitManager.stopObserving()
         guard var s = recorder.finish() else { return }
         s.heartRateSamples = healthKitManager.heartRateSamples

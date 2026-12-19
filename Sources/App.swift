@@ -7,11 +7,16 @@ struct HikApp: App {
     @StateObject private var locationManager = LocationManager()
     @StateObject private var healthKitManager = HealthKitManager()
     @StateObject private var weatherManager = WeatherManager()
-    @State private var recorder = SessionRecorder()
+    @State private var recorder: SessionRecorder
+    /// Created at launch, so a workout mirrored from the Watch is picked up even in the background.
+    @State private var watchLink: WatchLink
     @State private var history = HistoryStore()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        let recorder = SessionRecorder()
+        _recorder = State(initialValue: recorder)
+        _watchLink = State(initialValue: WatchLink(recorder: recorder))
         // Titles in the same light weight as the numbers.
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .light)]
@@ -31,6 +36,7 @@ struct HikApp: App {
                 }
             }
             .environment(recorder)
+            .environment(watchLink)
             .environmentObject(locationManager)
             .environmentObject(healthKitManager)
             .environmentObject(weatherManager)
