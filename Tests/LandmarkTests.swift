@@ -57,23 +57,25 @@ struct HikerPoseTests {
     @Test func strideRepeats() {
         let start = HikerPose(phase: 0.3)
         let next = HikerPose(phase: 0.3 + 2 * .pi)
-        for (a, b) in zip(start.nearLeg + start.farLeg + start.arm, next.nearLeg + next.farLeg + next.arm) {
+        for (a, b) in zip(start.nearLeg + start.farLeg, next.nearLeg + next.farLeg) {
             #expect(abs(a.x - b.x) < 0.001 && abs(a.y - b.y) < 0.001)
         }
     }
 
-    @Test func legsMoveAndStayInTheBox() {
+    @Test func oneFootAlwaysOnTheGround() {
         var nearFeet: [CGFloat] = []
         for step in 0..<24 {
             let pose = HikerPose(phase: Double(step) / 24 * 2 * .pi)
-            for point in pose.nearLeg + pose.farLeg + pose.arm + pose.pole {
-                #expect((0...HikerPose.size).contains(point.x) && (0...HikerPose.size).contains(point.y))
+            let lowest = max(pose.nearLeg[2].y, pose.farLeg[2].y)
+            #expect(abs(lowest - HikerPose.ground) < 0.001)
+            // The body only rises a little, and the legs stay inside the symbol's box.
+            #expect(pose.bob <= 0 && pose.bob > -12)
+            for point in pose.nearLeg + pose.farLeg {
+                #expect(point.x > 0 && point.x < HikerPose.symbolSize.width)
             }
-            // Feet below the hip.
-            #expect(pose.nearLeg[2].y > pose.hip.y && pose.farLeg[2].y > pose.hip.y)
             nearFeet.append(pose.nearLeg[2].x)
         }
-        // The near foot travels back and forth by several units over a stride.
-        #expect((nearFeet.max() ?? 0) - (nearFeet.min() ?? 0) > 6)
+        // The near foot travels back and forth over a stride.
+        #expect((nearFeet.max() ?? 0) - (nearFeet.min() ?? 0) > 30)
     }
 }

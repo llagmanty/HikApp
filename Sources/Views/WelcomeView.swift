@@ -1,5 +1,6 @@
 import MapKit
 import SwiftUI
+import UIKit
 
 /// The start screen: a slow 3D satellite orbit of the best-known sight in the biggest city near where
 /// the app was last used (the CN Tower on first launch), with the title, a trail that fills in lime as
@@ -217,8 +218,9 @@ struct WelcomeView: View {
     }
 }
 
-/// The hiker in a round glass badge, walking: legs swing and bend at the knee, the pole arm swings,
-/// and the body rises and dips with each step. With Reduce Motion the hiker holds a mid-stride pose.
+/// The app's hiker (the SF Symbol "figure.hiking") in a round glass badge, walking. The symbol's upper
+/// body and pole are kept as they are and rise and dip a little with each step; its legs are redrawn in the same shape and width and swing
+/// through a walk cycle. With Reduce Motion the hiker holds a mid-stride pose.
 private struct WalkingBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -228,10 +230,11 @@ private struct WalkingBadge: View {
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
-            let phase = reduceMotion ? 0.7 : time / strideDuration * 2 * .pi
+            let phase = reduceMotion ? 0.8 : time / strideDuration * 2 * .pi
             WalkingHiker(pose: HikerPose(phase: phase))
-                .frame(width: 46, height: 46)
-                .offset(x: -1, y: -1)
+                // The symbol's height at 34 pt, light; wide enough for the stride and the pole.
+                .frame(width: 44, height: 44)
+                .offset(x: -1)
         }
         .frame(width: 80, height: 80)
         .glassSurface(radius: 40)
@@ -240,88 +243,114 @@ private struct WalkingBadge: View {
     }
 }
 
-/// Draws a `HikerPose` in lime with a soft glow; the far leg is dimmer, for depth.
+/// Draws the hiking symbol with walking legs, in lime with a soft glow.
 private struct WalkingHiker: View {
     let pose: HikerPose
 
+    /// The symbol's head, backpack, body, arm and pole (everything above the hips, plus the pole),
+    /// drawn once from the symbol at 200 pt.
+    private static let upperBody: UIImage? = {
+        let config = UIImage.SymbolConfiguration(pointSize: 200, weight: .light)
+        guard let symbol = UIImage(systemName: "figure.hiking", withConfiguration: config)?
+            .withTintColor(.black, renderingMode: .alwaysOriginal) else { return nil }
+        let space = HikerPose.symbolSize
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(size: space, format: format).image { _ in
+            let keep = UIBezierPath(rect: CGRect(x: 0, y: 0, width: HikerPose.poleColumn.minX, height: HikerPose.waist))
+            keep.append(UIBezierPath(rect: HikerPose.poleColumn))
+            keep.addClip()
+            symbol.draw(in: CGRect(origin: .zero, size: space))
+            UIColor.black.setFill()
+            UIBezierPath(roundedRect: HikerPose.hips, cornerRadius: 13).fill()
+        }
+        return image.withRenderingMode(.alwaysTemplate)
+    }()
+
     var body: some View {
+        let upperBody = Self.upperBody
         Canvas { context, size in
-            let unit = size.width / HikerPose.size
-            // One glow around the whole figure, drawn as a single layer.
-            context.addFilter(.shadow(color: Palette.lime.opacity(0.55), radius: 6))
+            guard let upperBody else { return }
+            let space = HikerPose.symbolSize
+            let unit = size.height / space.height
+            // Centre the symbol across the canvas.
+            // One layer, so the gap cuts only the hiker.
             context.drawLayer { context in
+            context.translateBy(x: (size.width - space.width * unit) / 2, y: 0)
             context.scaleBy(x: unit, y: unit)
             let lime = Palette.lime
-            func limb(_ points: [CGPoint], width: CGFloat, color: Color) {
+
+            var image = context.resolve(Image(uiImage: upperBody))
+            image.shading = .color(lime)
+            context.draw(image, in: CGRect(x: 0, y: pose.bob, width: space.width, height: space.height))
+
+            func leg(_ points: [CGPoint]) -> Path {
                 var path = Path()
                 path.addLines(points)
-                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                return path
             }
-            limb(pose.farLeg, width: 3.5, color: lime.opacity(0.45))
-            context.fill(Path(roundedRect: pose.backpack, cornerRadius: 2.6), with: .color(lime))
-            limb([pose.shoulder, pose.hip], width: 4.8, color: lime)
-            limb(pose.nearLeg, width: 3.6, color: lime)
-            limb(pose.pole, width: 1.7, color: lime)
-            limb(pose.arm, width: 2.9, color: lime)
-            let head = pose.head
-            context.fill(Path(ellipseIn: CGRect(x: head.x - 3.4, y: head.y - 3.4, width: 6.8, height: 6.8)), with: .color(lime))
+            func style(_ width: CGFloat) -> StrokeStyle {
+                StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+            }
+            context.stroke(leg(pose.farLeg), with: .color(lime), style: style(HikerPose.legWidth))
+            // The near leg is set apart by a thin gap, as in the symbol.
+            context.blendMode = .destinationOut
+            context.stroke(leg(pose.nearLeg), with: .color(.black), style: style(HikerPose.legWidth + 2 * HikerPose.gap))
+            context.blendMode = .normal
+            context.stroke(leg(pose.nearLeg), with: .color(lime), style: style(HikerPose.legWidth))
             }
         }
+        .shadow(color: Palette.lime.opacity(0.6), radius: 5)
     }
 }
 
-/// A hiker's body at one moment of the walk cycle, in a 44 × 44 box (y down).
-/// `phase` runs through 2π per stride; the far leg is half a stride behind the near one.
+/// The hiker's legs at one moment of the walk cycle, in the space of the symbol drawn at 200 pt
+/// (184 × 259, y down). `phase` runs through 2π per stride; the far leg is half a stride behind.
 nonisolated struct HikerPose: Equatable {
-    static let size: CGFloat = 44
-    private static let thigh: CGFloat = 8.6
-    private static let shin: CGFloat = 8.4
+    static let symbolSize = CGSize(width: 184, height: 259)
+    /// Where the symbol's feet touch the ground.
+    static let ground: CGFloat = 231
+    /// Everything of the symbol below this line (its legs) is redrawn.
+    static let waist: CGFloat = 150
+    static let poleColumn = CGRect(x: 140, y: 0, width: 20, height: 259)
+    /// Rounds off the body where the symbol is cut.
+    static let hips = CGRect(x: 62, y: 126, width: 34, height: 28)
+    static let legWidth: CGFloat = 21.5
+    static let gap: CGFloat = 4.5
+    private static let hipX: CGFloat = 79
+    private static let symbolHipY: CGFloat = 142
+    private static let thigh: CGFloat = 41
+    private static let shin: CGFloat = 56
 
-    let head: CGPoint
-    let shoulder: CGPoint
+    /// How far the body is raised (negative) so the lower foot stands on the ground.
+    let bob: CGFloat
     let hip: CGPoint
-    let backpack: CGRect
-    let nearLeg: [CGPoint]
+    /// Hip, knee, foot.
     let farLeg: [CGPoint]
-    /// Shoulder, elbow, hand, on the near side.
-    let arm: [CGPoint]
-    /// From just above the hand down to the tip.
-    let pole: [CGPoint]
+    /// From halfway down the thigh, then knee and foot, as the symbol's front leg starts below the body.
+    let nearLeg: [CGPoint]
 
     init(phase: Double) {
-        // Lowest when the legs are spread, highest as they pass each other.
-        let bob = 1.4 * abs(sin(phase))
-        hip = CGPoint(x: 19, y: 22.5 + bob)
-        shoulder = CGPoint(x: 21, y: 12 + bob)
-        head = CGPoint(x: 22.6, y: 6.6 + bob)
-        backpack = CGRect(x: 12.2, y: 11.6 + bob, width: 5.4, height: 9.4)
-        nearLeg = Self.leg(phase: phase, hip: hip)
-        farLeg = Self.leg(phase: phase + .pi, hip: hip)
-        (arm, pole) = Self.poleArm(phase: phase + .pi, shoulder: shoulder)
+        let near = Self.leg(phase: phase, hip: CGPoint(x: Self.hipX, y: 0))
+        let far = Self.leg(phase: phase + .pi, hip: CGPoint(x: Self.hipX, y: 0))
+        let hipY = Self.ground - max(near[2].y, far[2].y)
+        bob = hipY - Self.symbolHipY
+        hip = CGPoint(x: Self.hipX, y: hipY)
+        let lift = { (point: CGPoint) in CGPoint(x: point.x, y: point.y + hipY) }
+        farLeg = far.map(lift)
+        let nearPoints = near.map(lift)
+        let start = CGPoint(x: (nearPoints[0].x + nearPoints[1].x) / 2, y: (nearPoints[0].y + nearPoints[1].y) / 2)
+        nearLeg = [start, nearPoints[1], nearPoints[2]]
     }
 
-    /// Hip, knee, ankle, toe. The thigh swings ±26°; the knee bends while the leg swings forward.
+    /// The thigh swings ±22° from the hip; the knee bends while the leg swings forward.
     private static func leg(phase: Double, hip: CGPoint) -> [CGPoint] {
-        let thighAngle = 26 * sin(phase) * .pi / 180
-        let bend = (55 * pow(max(0, cos(phase)), 1.4) + 6) * .pi / 180
+        let thighAngle = 22 * sin(phase) * .pi / 180
+        let bend = (6 + 42 * pow(max(0, cos(phase)), 1.5)) * .pi / 180
         let knee = CGPoint(x: hip.x + thigh * sin(thighAngle), y: hip.y + thigh * cos(thighAngle))
         let shinAngle = thighAngle - bend
-        let ankle = CGPoint(x: knee.x + shin * sin(shinAngle), y: knee.y + shin * cos(shinAngle))
-        let toe = CGPoint(x: ankle.x + 2.6 * cos(shinAngle * 0.3), y: ankle.y - 0.2)
-        return [hip, knee, ankle, toe]
-    }
-
-    /// The arm swings opposite the near leg and carries the trekking pole.
-    private static func poleArm(phase: Double, shoulder: CGPoint) -> ([CGPoint], [CGPoint]) {
-        let upper = (18 + 22 * sin(phase)) * .pi / 180
-        let elbow = CGPoint(x: shoulder.x + 5.6 * sin(upper * 0.6), y: shoulder.y + 5.6 * cos(upper * 0.6))
-        let lower = upper + 55 * .pi / 180
-        let hand = CGPoint(x: elbow.x + 5 * sin(lower), y: elbow.y + 5 * cos(lower))
-        let tilt = (8 + 14 * sin(phase)) * .pi / 180
-        let length = min(20, (39.5 - hand.y) / cos(tilt))
-        let top = CGPoint(x: hand.x - 0.6, y: hand.y - 3.2)
-        let tip = CGPoint(x: hand.x + length * sin(tilt), y: hand.y + length * cos(tilt))
-        return ([shoulder, elbow, hand], [top, tip])
+        let foot = CGPoint(x: knee.x + shin * sin(shinAngle), y: knee.y + shin * cos(shinAngle))
+        return [hip, knee, foot]
     }
 }
 
