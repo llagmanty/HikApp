@@ -25,6 +25,8 @@ final class TourDriver {
     /// Shows sample weather (the simulator can't reach WeatherKit).
     var sampleWeather = false
     var scrollStatsToEnd = false
+    /// Shows the first-launch welcome screen, held open.
+    var showWelcome = false
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -154,6 +156,13 @@ enum ScreenshotTour {
         },
     ]
 
+    /// The first-launch welcome screen.
+    static let welcomeSteps: [Step] = [
+        Step(name: "01-welcome", wait: 2.5) { _, _ in
+            TourDriver.shared.showWelcome = true
+        },
+    ]
+
     /// The units setting before the tour, put back at the end.
     static var savedUnits: String?
 
@@ -189,7 +198,10 @@ enum ScreenshotTour {
         try? FileManager.default.removeItem(at: flag)
         let folderName = request.trimmingCharacters(in: .whitespacesAndNewlines)
         // A folder name starting with "active" runs the active-session states.
-        let chosen = folderName.hasPrefix("active") ? activeSteps : folderName.hasPrefix("stats") ? statsSteps : steps
+        let chosen = folderName.hasPrefix("active") ? activeSteps
+            : folderName.hasPrefix("stats") ? statsSteps
+            : folderName.hasPrefix("welcome") ? welcomeSteps
+            : steps
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
@@ -217,6 +229,7 @@ enum ScreenshotTour {
             TourDriver.shared.finishHint = nil
             TourDriver.shared.finishActiveSession = false
             TourDriver.shared.scrollStatsToEnd = false
+            TourDriver.shared.showWelcome = false
             UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []

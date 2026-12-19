@@ -8,9 +8,17 @@ struct ContentView: View {
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @State private var showWelcome = !UserDefaults.standard.bool(forKey: "hasSeenWelcome")
 
+    private var tourWelcome: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        TourDriver.shared.showWelcome
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         Group {
-            if showWelcome {
+            if showWelcome || tourWelcome {
                 WelcomeView {
                     hasSeenWelcome = true
                     withAnimation(.easeInOut(duration: 0.5)) {
