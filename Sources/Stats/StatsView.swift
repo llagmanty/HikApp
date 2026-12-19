@@ -133,7 +133,7 @@ struct StatsView: View {
                     x: .value("Day", day.date, unit: .day),
                     y: .value("Distance", units.distanceValue(day.distance))
                 )
-                .foregroundStyle(Calendar.current.isDateInToday(day.date) ? Palette.accent : Palette.sage)
+                .foregroundStyle(Calendar.current.isDateInToday(day.date) ? Palette.lime : Palette.sage)
                 .cornerRadius(3)
                 .accessibilityLabel(Text(day.date.formatted(.dateTime.weekday(.wide).month().day())))
                 .accessibilityValue(Text(day.distance.formattedDistance(units)))
@@ -181,7 +181,8 @@ struct WeekBars: View {
                 let isToday = Calendar.current.isDateInToday(day.date)
                 VStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(day.distance > 0 ? (isToday ? Palette.accent : Palette.sage) : Palette.hairline)
+                        .fill(day.distance > 0 ? (isToday ? Palette.lime : Palette.sage) : Palette.hairline)
+                        .shadow(color: isToday && day.distance > 0 ? Palette.lime.opacity(0.6) : .clear, radius: 4)
                         .frame(height: max(3, 26 * day.distance / longest))
                         .frame(height: 26, alignment: .bottom)
                     Text(day.date.formatted(.dateTime.weekday(.narrow)))

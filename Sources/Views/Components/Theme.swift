@@ -49,6 +49,12 @@ enum Palette {
     static let glassTint = Color(dynamic(dark: 0x0B1514, light: 0xEDEED7, darkAlpha: 0.18, lightAlpha: 0.14))
     /// Hairline edge of cards and panels.
     static let hairline = Color(dynamic(dark: 0xFFFFFF, light: 0x748E7C, darkAlpha: 0.08, lightAlpha: 0.22))
+    /// Edge of cards: brighter at the top, fading down, like light catching glass.
+    static let edge = LinearGradient(
+        colors: [Color(dynamic(dark: 0xFFFFFF, light: 0x748E7C, darkAlpha: 0.16, lightAlpha: 0.30)),
+                 Color(dynamic(dark: 0xFFFFFF, light: 0x748E7C, darkAlpha: 0.04, lightAlpha: 0.12))],
+        startPoint: .top, endPoint: .bottom
+    )
     static let primary = Color(dynamic(dark: 0xEDEED7, light: 0x1D3228))
     static let secondary = Color(dynamic(dark: 0x8EA595, light: 0x6A8272))
     static let tertiary = Color(dynamic(dark: 0x4F6659, light: 0xA3B7A7))
@@ -56,6 +62,10 @@ enum Palette {
     static let accent = Color(UIColor.appAccent)
     /// Data series and quiet highlights.
     static let sage = Color(dynamic(dark: 0x699B7A, light: 0x748E7C))
+    /// Pale lime for live data: chart lines, their end dots, and "good" status (farming dashboard reference).
+    static let lime = Color(dynamic(dark: 0xCFE39A, light: 0x5E7A2E))
+    /// Sky blue, only for humidity.
+    static let sky = Color(dynamic(dark: 0x8DB8E8, light: 0x3F6F9F))
     /// Warm highlight, for elevation.
     static let sand = Color(dynamic(dark: 0xC2B48E, light: 0xAB9C7A))
     /// Filled main button: porcelain on dark, deep green on light.
@@ -105,17 +115,25 @@ extension View {
                 .opacity(0.84)
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(Palette.glassTint)
+            // Soft light from the top left, as on the reference glass cards.
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .topLeading, endPoint: .center))
         }
         .overlay(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
+                .strokeBorder(Palette.edge, lineWidth: 1)
         )
     }
 
     /// A card or panel surface with a hairline edge.
     func surface(_ fill: Color = Palette.card, radius: CGFloat = 18) -> some View {
-        background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(fill)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(LinearGradient(colors: [.white.opacity(0.05), .clear], startPoint: .topLeading, endPoint: .center))
+        }
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.edge, lineWidth: 1))
     }
 }
 
@@ -141,7 +159,7 @@ struct EyebrowLabel: View {
             }
             Text(text)
         }
-        .font(.footnote)
+        .font(.footnote.italic())
         .foregroundStyle(color ?? Palette.secondary)
         .lineLimit(1)
     }
@@ -165,7 +183,7 @@ struct SectionTitle: View {
             Spacer()
             if let trailing {
                 Text(trailing)
-                    .font(.footnote)
+                    .font(.footnote.italic())
                     .foregroundStyle(Palette.tertiary)
             }
         }
@@ -269,7 +287,7 @@ struct KeyValue: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label)
-                .font(.footnote)
+                .font(.footnote.italic())
                 .foregroundStyle(Palette.secondary)
             Text(value)
                 .font(.body.monospacedDigit())
@@ -329,5 +347,47 @@ struct RailButton: View {
                 .glassSurface(radius: 12)
         }
         .accessibilityLabel(title)
+    }
+}
+
+// MARK: - Status
+
+/// A status chip, as in the reference's "Online" and "Working": a dot and a word on a tinted capsule.
+struct StatusChip: View {
+    let text: String
+    let color: Color
+    var pulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "circle.fill")
+                .font(.system(size: 6))
+                .foregroundStyle(color)
+                .shadow(color: color.opacity(0.8), radius: 3)
+                .symbolEffect(.pulse, options: .repeating, isActive: pulsing && !reduceMotion)
+            Text(text)
+                .font(.footnote.italic())
+                .foregroundStyle(color)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(color.opacity(0.14), in: Capsule())
+        .overlay(Capsule().strokeBorder(color.opacity(0.45), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small grey detail with an icon, as in the reference's "GPS · LTE".
+struct DetailTag: View {
+    let text: String
+    let systemImage: String
+
+    var body: some View {
+        Label(text, systemImage: systemImage)
+            .font(.caption.italic())
+            .foregroundStyle(Palette.secondary)
+            .labelStyle(.titleAndIcon)
+            .imageScale(.small)
     }
 }

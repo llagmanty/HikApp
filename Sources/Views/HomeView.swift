@@ -36,6 +36,8 @@ struct HomeView: View {
             )
             .ignoresSafeArea()
             .allowsHitTesting(false)
+            // On satellite imagery the fade uses the dark palette, like the panels over it.
+            .overMap(mapStyle)
 
             bottomSection
                 .overMap(mapStyle)
@@ -47,11 +49,13 @@ struct HomeView: View {
                 isFetching: weatherManager.isFetching,
                 condition: weatherManager.condition,
                 windSpeed: weatherManager.windSpeed,
-                windDirection: weatherManager.windDirection
+                windDirection: weatherManager.windDirection,
+                humidity: weatherManager.humidity
             )
             .overMap(mapStyle)
-            .padding(.top, 8)
-            .padding(.horizontal, 72)
+            .padding(.top, 4)
+            .padding(.leading, 72)
+            .padding(.trailing, 16)
             .opacity(weatherEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) ? 1 : 0)
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
@@ -125,6 +129,9 @@ struct HomeView: View {
         .onChange(of: TourDriver.shared.showStats) { _, show in
             showingStats = show
         }
+        .onChange(of: TourDriver.shared.sampleWeather) { _, on in
+            if on { weatherManager.debugFill() }
+        }
         #endif
         .task {
             locationManager.refreshLocation()
@@ -186,13 +193,13 @@ struct HomeView: View {
                             .font(.headline.weight(.regular))
                             .foregroundStyle(Palette.primary)
                         Text("\(week.interval.start.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day()))")
-                            .font(.footnote)
+                            .font(.footnote.italic())
                             .foregroundStyle(Palette.secondary)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Palette.tertiary)
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 17, weight: .light))
+                        .foregroundStyle(Palette.secondary)
                 }
                 HStack(alignment: .firstTextBaseline) {
                     weekValue(week.distance.formattedDistance(units), label: "Distance")

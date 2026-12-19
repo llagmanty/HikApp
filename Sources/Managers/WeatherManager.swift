@@ -12,6 +12,8 @@ final class WeatherManager: ObservableObject {
     @Published var windSpeed: Measurement<UnitSpeed>?
     /// Compass point the wind comes from, for example "NE".
     @Published var windDirection: String?
+    /// 0 to 1.
+    @Published var humidity: Double?
 
     private let service = WeatherService.shared
     private var lastFetchDate: Date?
@@ -32,9 +34,22 @@ final class WeatherManager: ObservableObject {
         condition = nil
         windSpeed = nil
         windDirection = nil
+        humidity = nil
         lastFetchDate = nil
         lastFetchLocation = nil
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// Sample values for the screenshot tour; the simulator has no WeatherKit entitlement.
+    func debugFill() {
+        temperature = Measurement(value: 4, unit: .celsius)
+        symbolName = "cloud.sun.fill"
+        condition = "Partly Cloudy"
+        windSpeed = Measurement(value: 12, unit: .kilometersPerHour)
+        windDirection = "NE"
+        humidity = 0.62
+    }
+    #endif
 
     func fetchIfNeeded(for location: CLLocation) async {
         guard Self.isEnabled else { return }
@@ -59,6 +74,7 @@ final class WeatherManager: ObservableObject {
             condition = weather.currentWeather.condition.description
             windSpeed = weather.currentWeather.wind.speed
             windDirection = weather.currentWeather.wind.compassDirection.abbreviation
+            humidity = weather.currentWeather.humidity
             lastFetchDate = Date()
             lastFetchLocation = location
         } catch {

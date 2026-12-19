@@ -112,13 +112,13 @@ struct ActiveHikeView: View {
                         .foregroundStyle(paused ? Palette.caution : Palette.primary)
                     if let finishHint {
                         Text(finishHint)
-                            .font(.footnote)
+                            .font(.footnote.italic())
                             .foregroundStyle(Palette.alert)
                             .lineLimit(1)
                             .transition(.opacity)
                     } else if let start = recorder.startDate {
                         Text("Since \(start.formatted(date: .omitted, time: .shortened))")
-                            .font(.footnote.monospacedDigit())
+                            .font(.footnote.italic().monospacedDigit())
                             .foregroundStyle(Palette.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -139,6 +139,12 @@ struct ActiveHikeView: View {
                 )
             }
 
+            HStack {
+                StatusChip(text: paused ? "Paused" : "Recording", color: paused ? Palette.caution : Palette.lime, pulsing: !paused)
+                Spacer()
+                DetailTag(text: gpsText, systemImage: "location.fill")
+            }
+
             ElevationProfileChart(
                 profile: RouteGeometry.profile(of: recorder.points, maxPoints: 80),
                 units: units,
@@ -149,6 +155,17 @@ struct ActiveHikeView: View {
         .glassSurface(radius: 26)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    /// GPS quality from the last fix's accuracy, as in the reference's "GPS · LTE".
+    private var gpsText: String {
+        guard let accuracy = recorder.currentLocation?.horizontalAccuracy, accuracy >= 0 else { return "GPS · Searching" }
+        switch accuracy {
+        case ..<10: return "GPS · Strong"
+        case ..<25: return "GPS · Good"
+        case ..<50: return "GPS · Fair"
+        default: return "GPS · Weak"
+        }
     }
 
     /// A short tap on Stop explains that it has to be held.

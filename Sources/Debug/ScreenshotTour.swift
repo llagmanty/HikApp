@@ -22,6 +22,8 @@ final class TourDriver {
     var holdRing: Double = 0
     /// Pins a hint under the state in the recording panel.
     var finishHint: String?
+    /// Shows sample weather (the simulator can't reach WeatherKit).
+    var sampleWeather = false
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -40,6 +42,7 @@ enum ScreenshotTour {
     /// Every screen, in metric: home, recording (compact, expanded, paused), summary, history, detail, stats, settings.
     static let defaultSteps: [Step] = [
         Step(name: "01-home", wait: 6.5) { _, context in
+            TourDriver.shared.sampleWeather = true
             savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
             UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
             seededSessions = seedHistory(in: context)
@@ -93,6 +96,7 @@ enum ScreenshotTour {
     /// paused, paused with the island open, and the summary after Finish.
     static let activeSteps: [Step] = [
         Step(name: "01-recording", wait: 3.5) { recorder, _ in
+            TourDriver.shared.sampleWeather = true
             savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
             UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
             TourDriver.shared.showActiveSession = true

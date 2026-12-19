@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The weather in one short sentence on a dark pill, as in Tesar: "Mostly Cloudy, 3°C · wind 12 km/h NE".
+/// Current weather as a glass strip of three readings, like the reference's "28° Clear Sky | 12km/h NE | 62% Humidity":
+/// a coloured icon, the value, and a short italic label under it.
 struct WeatherWidget: View {
     let temperature: Measurement<UnitTemperature>?
     let symbolName: String
@@ -8,40 +9,69 @@ struct WeatherWidget: View {
     var condition: String?
     var windSpeed: Measurement<UnitSpeed>?
     var windDirection: String?
+    var humidity: Double?
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbolName)
-                .symbolRenderingMode(.hierarchical)
-                .font(.footnote)
-            if temperature != nil {
-                Text(sentence)
-                    .font(.footnote.monospacedDigit())
-                    .lineLimit(1)
+        HStack(spacing: 0) {
+            if let temperature {
+                reading(value: temperature.formatted(units), label: condition ?? "Now") {
+                    Image(systemName: symbolName).symbolRenderingMode(.multicolor)
+                }
+                if let windText {
+                    divider
+                    reading(value: windText, label: windDirection ?? "Wind") {
+                        Image(systemName: "wind").foregroundStyle(Palette.lime)
+                    }
+                }
+                if let humidity {
+                    divider
+                    reading(value: "\(Int((humidity * 100).rounded()))%", label: "Humidity") {
+                        Image(systemName: "drop.fill").foregroundStyle(Palette.sky)
+                    }
+                }
             } else if isFetching {
                 ProgressView()
                     .controlSize(.mini)
+                    .padding(.horizontal, 14)
             }
         }
-        .foregroundStyle(Palette.primary)
-        .padding(.horizontal, 14)
-        .frame(height: 36)
-        .glassSurface(radius: 18)
+        .padding(.horizontal, 4)
+        .frame(height: 48)
+        .glassSurface(radius: 24)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Weather")
-        .accessibilityValue(sentence)
     }
 
-    private var sentence: String {
-        var parts: [String] = []
-        let temp = temperature?.formatted(units) ?? ""
-        parts.append([condition, temp].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: ", "))
-        if let windSpeed {
-            let imperial = units.resolved() == .imperial
-            let value = windSpeed.converted(to: imperial ? .milesPerHour : .kilometersPerHour).value
-            parts.append("wind \(Int(value.rounded())) \(imperial ? "mph" : "km/h")\(windDirection.map { " \($0)" } ?? "")")
+    private var windText: String? {
+        guard let windSpeed else { return nil }
+        let imperial = units.resolved() == .imperial
+        let value = windSpeed.converted(to: imperial ? .milesPerHour : .kilometersPerHour).value
+        return "\(Int(value.rounded())) \(imperial ? "mph" : "km/h")"
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Palette.hairline)
+            .frame(width: 1, height: 26)
+    }
+
+    private func reading<Icon: View>(value: String, label: String, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(spacing: 8) {
+            icon()
+                .font(.system(size: 14))
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Palette.primary)
+                Text(label)
+                    .font(.caption2.italic())
+                    .foregroundStyle(Palette.secondary)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
-        return parts.joined(separator: " · ")
+        .padding(.horizontal, 7)
     }
 }

@@ -2,7 +2,8 @@ import Charts
 import SwiftUI
 
 /// Altitude along the route: a thin line over a soft fill, with a dotted line at the highest point,
-/// like Tesar's "Distance to the pipe" chart. The compact form has no axes, for the recording panel.
+/// like Tesar's "Distance to the pipe" chart, drawn in pale lime with a glowing end dot like the
+/// reference dashboard's step charts. The compact form, for the recording panel, keeps only a faint grid.
 struct ElevationProfileChart: View {
     let profile: [ProfilePoint]
     let units: UnitSystem
@@ -31,16 +32,31 @@ struct ElevationProfileChart: View {
                     yStart: .value("Floor", floor),
                     yEnd: .value("Altitude", point.altitude)
                 )
-                .foregroundStyle(LinearGradient(colors: [Palette.sand.opacity(0.35), Palette.sand.opacity(0)], startPoint: .top, endPoint: .bottom))
+                .foregroundStyle(LinearGradient(colors: [Palette.lime.opacity(0.22), Palette.lime.opacity(0)], startPoint: .top, endPoint: .bottom))
                 .interpolationMethod(.monotone)
 
                 LineMark(
                     x: .value("Distance", units.distanceValue(point.distance)),
                     y: .value("Altitude", point.altitude)
                 )
-                .foregroundStyle(Palette.primary)
-                .lineStyle(StrokeStyle(lineWidth: compact ? 1.2 : 1.5))
+                .foregroundStyle(Palette.lime)
+                .lineStyle(StrokeStyle(lineWidth: compact ? 1.5 : 1.8))
                 .interpolationMethod(.monotone)
+            }
+            // The latest point: a dot inside a soft ring.
+            if let last = profile.last {
+                PointMark(
+                    x: .value("Distance", units.distanceValue(last.distance)),
+                    y: .value("Altitude", last.altitude)
+                )
+                .symbolSize(compact ? 150 : 180)
+                .foregroundStyle(Palette.lime.opacity(0.22))
+                PointMark(
+                    x: .value("Distance", units.distanceValue(last.distance)),
+                    y: .value("Altitude", last.altitude)
+                )
+                .symbolSize(compact ? 30 : 36)
+                .foregroundStyle(Palette.lime)
             }
             if let highest, !compact {
                 RuleMark(y: .value("Highest", highest.altitude))
@@ -56,10 +72,10 @@ struct ElevationProfileChart: View {
                     y: .value("Altitude", highest.altitude)
                 )
                 .symbolSize(28)
-                .foregroundStyle(Palette.primary)
+                .foregroundStyle(Palette.sand)
             }
         }
-        .chartYScale(domain: floor...((highest?.altitude ?? 0) + (compact ? 2 : 8)))
+        .chartYScale(domain: floor...((highest?.altitude ?? 0) + (compact ? 4 : 8)))
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine().foregroundStyle(Palette.hairline)
@@ -86,9 +102,32 @@ struct ElevationProfileChart: View {
         }
         .chartXAxis(compact ? .hidden : .automatic)
         .chartYAxis(compact ? .hidden : .automatic)
-        .frame(height: compact ? 36 : 140)
+        .chartPlotStyle { plot in
+            // A faint grid behind the compact chart, as on the reference cards.
+            plot.background {
+                if compact {
+                    GridLines()
+                }
+            }
+        }
+        .frame(height: compact ? 44 : 140)
         .accessibilityElement()
         .accessibilityLabel("Elevation profile")
         .accessibilityValue(highest.map { "Highest point \($0.altitude.formattedElevation(units))" } ?? "")
+    }
+}
+
+/// A faint square grid.
+private struct GridLines: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 18
+            var path = Path()
+            var x: CGFloat = 0
+            while x <= size.width { path.move(to: CGPoint(x: x, y: 0)); path.addLine(to: CGPoint(x: x, y: size.height)); x += step }
+            var y: CGFloat = size.height
+            while y >= 0 { path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y)); y -= step }
+            context.stroke(path, with: .color(Palette.hairline), lineWidth: 0.5)
+        }
     }
 }

@@ -30,11 +30,12 @@ struct IslandPill: View {
                     expandedContent(time: time, seconds: seconds)
                         .transition(contentTransition)
                 } else {
-                    compactContent(time: time)
+                    compactContent(time: time, seconds: seconds)
                         .transition(contentTransition)
                 }
             }
-            .padding(.horizontal, expanded ? 22 : 18)
+            .padding(.leading, expanded ? 22 : 8)
+            .padding(.trailing, expanded ? 22 : 20)
             .padding(.vertical, expanded ? 20 : 0)
             .frame(minWidth: 210, maxWidth: expanded ? .infinity : nil, minHeight: 52)
             // Same see-through surface as the recording panel at the bottom.
@@ -68,34 +69,49 @@ struct IslandPill: View {
 
     // MARK: - Compact
 
-    private func compactContent(time: String) -> some View {
-        HStack(spacing: 12) {
-            statusIcon
-            Text(time)
-                .font(.system(size: 19, weight: .medium).monospacedDigit())
-                .foregroundStyle(Palette.primary)
-            Rectangle()
-                .fill(Palette.hairline)
-                .frame(width: 1, height: 18)
-            MetricText(recorder.distance.formattedDistance(units), size: 17)
+    /// Like the reference's "North Field" label: a round badge, a title, and an italic line under it
+    /// with one value in lime.
+    private func compactContent(time: String, seconds: Double) -> some View {
+        let pace = (seconds > 0 ? recorder.distance / seconds : 0).formattedPace(units)
+        return HStack(spacing: 12) {
+            statusBadge
+            VStack(alignment: .leading, spacing: 1) {
+                Text(time)
+                    .font(.system(size: 18, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Palette.primary)
+                HStack(spacing: 6) {
+                    Text(recorder.distance.formattedDistance(units))
+                        .foregroundStyle(Palette.secondary)
+                    Text(recorder.state == .paused ? "Paused" : pace)
+                        .foregroundStyle(recorder.state == .paused ? Palette.caution : Palette.lime)
+                }
+                .font(.caption.italic().monospacedDigit())
+            }
         }
         .lineLimit(1)
         .fixedSize()
+        .padding(.vertical, 6)
     }
 
-    @ViewBuilder private var statusIcon: some View {
-        if recorder.state == .paused {
-            Image(systemName: "pause.fill")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Palette.caution)
-                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
-                .accessibilityLabel("Paused")
-        } else {
+    /// A ring with the activity inside; amber pause sign when paused.
+    private var statusBadge: some View {
+        ZStack {
             Circle()
-                .fill(Palette.accent)
-                .frame(width: 9, height: 9)
-                .accessibilityLabel("Recording")
+                .strokeBorder(Palette.edge, lineWidth: 1)
+                .background(Circle().fill(.white.opacity(0.06)))
+            if recorder.state == .paused {
+                Image(systemName: "pause.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Palette.caution)
+                    .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+            } else {
+                Image(systemName: "figure.hiking")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Palette.lime)
+            }
         }
+        .frame(width: 36, height: 36)
+        .accessibilityLabel(recorder.state == .paused ? "Paused" : "Recording")
     }
 
     // MARK: - Expanded
