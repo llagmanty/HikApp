@@ -37,7 +37,7 @@ struct StatsView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(Color.appBackground.ignoresSafeArea())
             .navigationTitle("Stats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -106,11 +106,11 @@ struct StatsView: View {
     // MARK: - Totals
 
     private func totals(_ summary: StatsSummary) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            SummaryStatCard(label: "Distance", value: summary.distance.formattedDistance(units), icon: "map.fill", color: .blue)
-            SummaryStatCard(label: "Moving Time", value: summary.movingTime.formattedHoursMinutes, icon: "clock.fill", color: .purple)
-            SummaryStatCard(label: "Elev. Gain", value: summary.elevationGain.formattedElevation(units), icon: "arrow.up.right", color: .green)
-            SummaryStatCard(label: summary.count == 1 ? "Session" : "Sessions", value: "\(summary.count)", icon: "figure.hiking", color: .orange)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            MetricCard(label: "Distance", value: summary.distance.formattedDistance(units))
+            MetricCard(label: "Moving Time", value: summary.movingTime.formattedHoursMinutes)
+            MetricCard(label: "Elevation Gain", value: summary.elevationGain.formattedElevation(units))
+            MetricCard(label: summary.count == 1 ? "Session" : "Sessions", value: "\(summary.count)")
         }
     }
 
@@ -125,8 +125,7 @@ struct StatsView: View {
 
     private func chartCard(_ summary: StatsSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Distance per day (\(units.distanceUnit))")
-                .font(.headline)
+            EyebrowLabel("Distance per day · \(units.distanceUnit)")
 
             Chart(summary.days) { day in
                 BarMark(
@@ -162,7 +161,6 @@ struct StatsView: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

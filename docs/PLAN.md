@@ -34,6 +34,7 @@ A private, no-account tracker for hikes and walks on iPhone and Apple Watch. You
 | License | MIT (already in the repo). |
 | Health workout (Phase 3) | During a session HikApp reads heart rate and active calories live. The workout (with route, distance and calories) is written to Health only when the user taps **Save** on the summary, using `HKWorkoutBuilder`, so it gets the Hike/Walk type chosen there and **Discard** leaves nothing in Health. Deleting a session in HikApp does not delete the Health workout; the confirmation says so. Settings has an Apple Health switch (on by default; Health still asks for permission). The live `HKWorkoutSession` is used with the Watch in Phase 6. |
 | Stats, units and settings (Phase 4) | Units: Automatic (follows the iPhone's region; imperial only where the region uses US units), Metric or Imperial; applies to distance, elevation, speed, temperature and the chart. Stats shows the week (starting on the region's first weekday) or month with totals and distance per day, with arrows to earlier periods. Home shows the privacy line until the first save, then a "This week" card that opens Stats. Turning Weather off clears it and stops all network requests. **Delete all data** removes every saved session and any unfinished session; settings and Health workouts stay. |
+| Design pass (Phase 5) | Island pill at the top of the active session (compact: time and distance; tap to open pace, elevation gain, steps, heart rate, calories and temperature; folds back after 6 seconds; fades instead with Reduce Motion). Glass control bar with Pause/Resume and a red hold-to-finish button. Every map is muted with no places of interest, and the route is an accent line with a soft glow; a re-centre button appears when the user moves the map. Summary and detail group stats into Overview, Elevation, Speed and Body. Near-black (#0A0B0D) background and #17191D cards in dark mode. The welcome screen shows on first launch only (HIG: no splash screen on every launch). The Start button says **Start**, since the session is tagged Hike or Walk at the end. Max speed is never shown below the average speed. |
 | Crash-safe save (Phase 1) | The session in progress is saved to one file every 30 seconds and when the app leaves the screen. That file uses "protected until first unlock" instead of complete protection, because it must stay writable while the phone is locked in a pocket. It is deleted when the session is finished or discarded. The SwiftData history (Phase 2) keeps complete protection. |
 
 ## Current state (as of commit 5bee881)
@@ -114,6 +115,6 @@ References: see `docs/design/references.md`. Miguel may add more screenshots to 
 
 ## Open items
 
-- Four X posts and one YouTube video in the reference list could not be opened from the planning chat. Miguel will add screenshots or notes.
+- The X posts and YouTube video in the reference list were read in Phase 5 (notes in `docs/design/references.md`).
 - Where to host the privacy policy page (suggestion: GitHub Pages from this repo).
 - Photos on the route: planned for a later version.

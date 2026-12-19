@@ -1,6 +1,5 @@
 import SwiftData
 import SwiftUI
-import MapKit
 import CoreLocation
 
 struct ActiveHikeView: View {
@@ -28,22 +27,33 @@ struct ActiveHikeView: View {
             .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                statusBanner
-                Spacer()
-                controlPanel
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            if WeatherManager.isEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) {
-                WeatherWidget(
-                    temperature: weatherManager.temperature,
-                    symbolName: weatherManager.symbolName,
-                    isFetching: weatherManager.isFetching
+                IslandPill(
+                    recorder: recorder,
+                    heartRate: healthKitManager.currentHeartRate,
+                    calories: healthKitManager.activeCalories,
+                    temperature: WeatherManager.isEnabled ? weatherManager.temperature?.formatted(units) : nil,
+                    units: units
                 )
-                .padding(.leading, 16)
-                .padding(.top, 110)
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+                Spacer()
+                controlBar
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if !isFollowing {
+                Button("Re-centre", systemImage: "location.fill") { isFollowing = true }
+                    .labelStyle(.iconOnly)
+                    .font(.title3)
+                    .frame(width: 52, height: 52)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 104)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: isFollowing)
         .task(id: recorder.currentLocation) {
             guard let loc = recorder.currentLocation else { return }
             await weatherManager.fetchIfNeeded(for: loc)
@@ -71,128 +81,30 @@ struct ActiveHikeView: View {
         }
     }
 
-    // MARK: - Status banner
+    // MARK: - Controls
 
-    private var statusBanner: some View {
-        HStack(spacing: 16) {
-
-            // Left: timer (recording time, without pauses)
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 5) {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(recorder.activeDuration(at: context.date).formattedDuration)
-                            .font(.system(size: 28, weight: .bold).monospacedDigit())
-                            .foregroundStyle(Color.accentColor)
-                            .lineLimit(1)
-                    }
-
-                    if recorder.state == .paused {
-                        Text("Paused")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.orange)
-                    } else {
-                        // Accent bar
-                        LinearGradient(
-                            colors: [Color(red: 0.45, green: 0.20, blue: 0.95),
-                                     Color(red: 0.25, green: 0.45, blue: 1.00)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: 80, height: 3)
-                        .clipShape(Capsule())
-                    }
+    /// Pause or Resume, and Finish (press and hold), in the bottom third for one-handed use.
+    private var controlBar: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                Button(action: togglePause) {
+                    Label(
+                        recorder.state == .paused ? "Resume" : "Pause",
+                        systemImage: recorder.state == .paused ? "play.fill" : "pause.fill"
+                    )
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .contentShape(Capsule())
                 }
-            }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .tint(recorder.state == .paused ? .accentColor : nil)
 
-            Spacer()
-
-            // Center: heart rate
-            if let hr = healthKitManager.currentHeartRate {
-                VStack(spacing: 0) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "heart.fill")
-                            .foregroundStyle(.red)
-                            .font(.caption)
-                        Text("\(Int(hr))")
-                            .font(.system(size: 22, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .contentTransition(.numericText())
-                    }
-                    Text("BPM")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // Right: step count
-            VStack(alignment: .trailing, spacing: 0) {
-                Text("\(recorder.steps)")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .contentTransition(.numericText())
-                Text("Steps")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                HoldToFinishButton(action: finishSession)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .opacity(0.6)
-        )
         .padding(.horizontal, 16)
-        .padding(.top, 12)
-    }
-
-    // MARK: - Control panel
-
-    private var controlPanel: some View {
-        VStack(spacing: 14) {
-            statsRow
-            buttonRow
-        }
-        .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .opacity(0.6)
-        )
-        .padding(.horizontal, 14)
-        .padding(.bottom, 24)
-    }
-
-    private var statsRow: some View {
-        HStack(spacing: 10) {
-            StatTile(label: "Distance", value: recorder.distance.formattedDistance(units), icon: "map")
-            StatTile(label: "Elev. Gain", value: recorder.elevation.gain.formattedElevation(units), icon: "arrow.up.right")
-            StatTile(label: "Speed", value: recorder.currentSpeed.formattedSpeed(units), icon: "speedometer")
-            if healthKitManager.activeCalories > 0 {
-                StatTile(label: "Calories", value: String(format: "%.0f", healthKitManager.activeCalories), icon: "flame.fill")
-            }
-            if let temp = weatherManager.temperature {
-                StatTile(label: "Temp", value: temp.formatted(units), icon: weatherManager.symbolName)
-            }
-        }
-    }
-
-    private var buttonRow: some View {
-        HStack(spacing: 12) {
-            Button(action: togglePause) {
-                Label(
-                    recorder.state == .paused ? "Resume" : "Pause",
-                    systemImage: recorder.state == .paused ? "play.fill" : "pause.fill"
-                )
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .background(recorder.state == .paused ? Color.green : Color.orange)
-                .foregroundStyle(.white)
-                .clipShape(Capsule())
-            }
-
-            HoldToFinishButton(action: finishSession)
-        }
+        .padding(.bottom, 12)
     }
 
     // MARK: - Session lifecycle

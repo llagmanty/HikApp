@@ -20,22 +20,27 @@ struct HomeView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // Blurred map fills the whole screen
+            // Muted map fills the screen; a soft fade at the bottom keeps the controls readable.
             HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate)
                 .ignoresSafeArea()
-                .blur(radius: 4)
+            LinearGradient(
+                colors: [Color.appBackground.opacity(0), Color.appBackground.opacity(0.85)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
 
-            // Controls sit on a solid surface at the bottom
             bottomSection
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .topLeading) {
             WeatherWidget(
                 temperature: weatherManager.temperature,
                 symbolName: weatherManager.symbolName,
                 isFetching: weatherManager.isFetching
             )
-            .padding(.trailing, 20)
-            .padding(.top, 60)
+            .padding(.leading, 20)
+            .padding(.top, 8)
             .opacity(weatherEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) ? 1 : 0)
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
@@ -74,16 +79,16 @@ struct HomeView: View {
             StatsView()
                 .modelContext(context)
         }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .topTrailing) {
             GlassEffectContainer {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     circleButton("History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
                     circleButton("Stats", systemImage: "chart.bar.fill") { showingStats = true }
                     circleButton("Settings", systemImage: "gearshape") { showingSettings = true }
                 }
             }
-            .padding(.leading, 20)
-            .padding(.top, 56)
+            .padding(.trailing, 20)
+            .padding(.top, 4)
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
             if status == .authorizedWhenInUse || status == .authorizedAlways {
@@ -133,7 +138,7 @@ struct HomeView: View {
     private func circleButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: systemImage, action: action)
             .labelStyle(.iconOnly)
-            .font(.title3)
+            .font(.body.weight(.semibold))
             .frame(width: 48, height: 48)
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
@@ -151,21 +156,21 @@ struct HomeView: View {
             }
             startButton
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 48)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
     }
 
     private var startButton: some View {
         Button(action: handleStart) {
-            Label("Start Hike", systemImage: "play.fill")
+            Label("Start", systemImage: "play.fill")
                 .font(.title3.bold())
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(Color.accentColor)
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .shadow(color: .green.opacity(0.35), radius: 10, y: 5)
+                .frame(maxWidth: .infinity, minHeight: 60)
+                .contentShape(Capsule())
         }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .tint(.accentColor)
+        .accessibilityHint("Starts recording a hike or walk.")
     }
 
     private var thisWeekCard: some View {
@@ -175,9 +180,7 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("THIS WEEK")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    EyebrowLabel("This week")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -202,10 +205,7 @@ struct HomeView: View {
 
     private func weekValue(_ value: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value)
-                .font(.title3.bold().monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            MetricText(value, size: 22)
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -222,8 +222,7 @@ struct HomeView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Color(.systemGray6))
-        .clipShape(Capsule())
+        .glassEffect(.regular, in: Capsule())
     }
 
     // MARK: - Actions

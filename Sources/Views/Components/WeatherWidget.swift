@@ -20,8 +20,9 @@ struct WeatherWidget: View {
                     .scaleEffect(0.7)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .glassEffect(.regular, in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }

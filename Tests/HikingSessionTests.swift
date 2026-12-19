@@ -103,4 +103,12 @@ struct HikingSessionTests {
         #expect(s.coordinates[0].latitude == 1)
         #expect(s.coordinates[1].longitude == 4)
     }
+
+    @Test func maxSpeedIsNeverBelowAverage() {
+        let start = Date()
+        var s = HikingSession(startTime: start, endTime: start.addingTimeInterval(100))
+        s.waypoints = [makeLoc(lat: 0, lon: 0, speed: 0.5), makeLoc(lat: 0, lon: 0.002, speed: 0.6)]
+        #expect(s.averageSpeed > 0.6)
+        #expect(s.maxSpeed == s.averageSpeed)
+    }
 }

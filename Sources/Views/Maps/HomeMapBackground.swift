@@ -9,13 +9,9 @@ struct HomeMapBackground: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
-        map.mapType = .mutedStandard
+        MapLook.apply(to: map)
         map.showsUserLocation = true
         map.isUserInteractionEnabled = false
-        map.showsBuildings = true
-        map.showsCompass = false
-        map.showsScale = false
-        map.pointOfInterestFilter = .includingAll
         map.setCamera(camera(for: coordinate), animated: false)
         return map
     }

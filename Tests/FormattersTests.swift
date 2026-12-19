@@ -90,4 +90,11 @@ struct FormattersTests {
         #expect((2_700.0).formattedHoursMinutes == "45 min")
         #expect((11_520.0).formattedHoursMinutes == "3 h 12 min")
     }
+
+    @Test func paceInBothSystems() {
+        let mps = 1_000.0 / 750  // 12:30 per km
+        #expect(mps.formattedPace(.metric) == "12:30 /km")
+        #expect((0.0).formattedPace(.metric) == "– /km")
+        #expect((UnitSystem.metresPerMile / 1_207).formattedPace(.imperial) == "20:07 /mi")
+    }
 }

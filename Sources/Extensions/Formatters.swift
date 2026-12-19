@@ -83,6 +83,16 @@ nonisolated extension Double {
             : String(format: "%.0f m", self)
     }
 
+    /// Metres per second as pace: "12:30 /km" or "20:07 /mi". A dash when standing still.
+    func formattedPace(_ units: UnitSystem) -> String {
+        let unitLength = units.resolved() == .imperial ? UnitSystem.metresPerMile : 1_000
+        let suffix = units.resolved() == .imperial ? "/mi" : "/km"
+        guard self > 0.1 else { return "– \(suffix)" }
+        let seconds = Int((unitLength / self).rounded())
+        guard seconds < 100 * 60 else { return "– \(suffix)" }
+        return String(format: "%d:%02d %@", seconds / 60, seconds % 60, suffix)
+    }
+
     /// Metres per second as "4.7 km/h" or "2.9 mph".
     func formattedSpeed(_ units: UnitSystem) -> String {
         units.resolved() == .imperial

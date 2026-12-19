@@ -3,7 +3,7 @@ import SwiftUI
 struct WelcomeView: View {
     let onFinish: () -> Void
 
-    private let duration: Double = 5
+    private let duration: Double = 4
     @State private var progress: Double = 0
     @State private var appeared = false
 
@@ -33,25 +33,28 @@ struct WelcomeView: View {
     // MARK: - Layers
 
     private var background: some View {
-        LinearGradient(
-            colors: [Color(red: 0.08, green: 0.36, blue: 0.18),
-                     Color(red: 0.04, green: 0.20, blue: 0.10)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+        ZStack {
+            Color(red: 0x0A / 255, green: 0x0B / 255, blue: 0x0D / 255)
+            RadialGradient(
+                colors: [Color.accentColor.opacity(0.35), .clear],
+                center: .center,
+                startRadius: 10,
+                endRadius: 360
+            )
+        }
     }
 
     private var hero: some View {
         VStack(spacing: 24) {
             Image(systemName: "figure.hiking")
-                .font(.system(size: 100, weight: .thin))
-                .foregroundStyle(.white.opacity(0.95))
+                .font(.system(size: 96, weight: .thin))
+                .foregroundStyle(Color.accentColor)
                 .scaleEffect(appeared ? 1 : 0.7)
                 .opacity(appeared ? 1 : 0)
 
             VStack(spacing: 8) {
                 Text("HikApp")
-                    .font(.system(size: 48, weight: .heavy, design: .rounded))
+                    .font(.system(size: 46, weight: .bold))
                     .foregroundStyle(.white)
 
                 Text("Track your hike.\nLeave no trace.")

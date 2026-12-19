@@ -8,52 +8,51 @@ struct SummaryContent: View {
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 24) {
             routeMap
-            statsGrid
+            VStack(spacing: 22) {
+                MetricGroup(title: "Overview") {
+                    MetricCard(label: "Distance", value: session.totalDistance.formattedDistance(units))
+                    MetricCard(label: "Moving Time", value: session.duration.formattedDuration)
+                    MetricCard(label: "Avg Pace", value: session.averageSpeed.formattedPace(units))
+                    if let steps = session.steps {
+                        MetricCard(label: "Steps", value: steps.formatted())
+                    }
+                }
+                MetricGroup(title: "Elevation") {
+                    MetricCard(label: "Gain", value: session.elevationGain.formattedElevation(units), systemImage: "arrow.up.right")
+                    MetricCard(label: "Loss", value: session.elevationLoss.formattedElevation(units), systemImage: "arrow.down.right")
+                    MetricCard(label: "Highest Point", value: session.maxAltitude.formattedElevation(units), systemImage: "mountain.2")
+                }
+                MetricGroup(title: "Speed") {
+                    MetricCard(label: "Average", value: session.averageSpeed.formattedSpeed(units))
+                    MetricCard(label: "Max", value: session.maxSpeed.formattedSpeed(units))
+                }
+                if session.averageHeartRate != nil || session.activeCalories > 0 {
+                    MetricGroup(title: "Body") {
+                        if let avg = session.averageHeartRate {
+                            MetricCard(label: "Avg Heart Rate", value: "\(Int(avg)) bpm", systemImage: "heart.fill", tint: .red)
+                        }
+                        if let maxHR = session.maxHeartRate {
+                            MetricCard(label: "Max Heart Rate", value: "\(Int(maxHR)) bpm", systemImage: "heart.fill", tint: .red)
+                        }
+                        if session.activeCalories > 0 {
+                            MetricCard(label: "Active Calories", value: String(format: "%.0f kcal", session.activeCalories), systemImage: "flame.fill", tint: .orange)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal)
         }
     }
 
     private var routeMap: some View {
         RouteMapView(coordinates: session.coordinates, segments: session.routeSegments)
-            .frame(height: 260)
-            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .frame(height: 280)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal)
             .padding(.top, 4)
-    }
-
-    private var statsGrid: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Stats")
-                .font(.headline)
-                .padding(.horizontal)
-
-            LazyVGrid(
-                columns: [GridItem(.flexible()), GridItem(.flexible())],
-                spacing: 10
-            ) {
-                SummaryStatCard(label: "Distance", value: session.totalDistance.formattedDistance(units), icon: "map.fill", color: .blue)
-                SummaryStatCard(label: "Moving Time", value: session.duration.formattedDuration, icon: "clock.fill", color: .purple)
-                SummaryStatCard(label: "Elev. Gain", value: session.elevationGain.formattedElevation(units), icon: "arrow.up.right", color: .green)
-                SummaryStatCard(label: "Elev. Loss", value: session.elevationLoss.formattedElevation(units), icon: "arrow.down.right", color: .orange)
-                SummaryStatCard(label: "Avg Speed", value: session.averageSpeed.formattedSpeed(units), icon: "figure.walk", color: .teal)
-                SummaryStatCard(label: "Max Speed", value: session.maxSpeed.formattedSpeed(units), icon: "speedometer", color: .red)
-                if let steps = session.steps {
-                    SummaryStatCard(label: "Steps", value: steps.formatted(), icon: "shoeprints.fill", color: .indigo)
-                }
-                SummaryStatCard(label: "Max Altitude", value: session.maxAltitude.formattedElevation(units), icon: "mountain.2.fill", color: .indigo)
-                if let avg = session.averageHeartRate {
-                    SummaryStatCard(label: "Avg Heart Rate", value: "\(Int(avg)) bpm", icon: "heart.fill", color: .red)
-                }
-                if let maxHR = session.maxHeartRate {
-                    SummaryStatCard(label: "Max Heart Rate", value: "\(Int(maxHR)) bpm", icon: "heart.circle.fill", color: .red)
-                }
-                if session.activeCalories > 0 {
-                    SummaryStatCard(label: "Calories", value: String(format: "%.0f kcal", session.activeCalories), icon: "flame.fill", color: .orange)
-                }
-            }
-            .padding(.horizontal)
-        }
+            .accessibilityLabel("Route map")
     }
 }
 
@@ -96,7 +95,7 @@ struct SummaryView: View {
             .safeAreaInset(edge: .bottom) { actions }
             .navigationTitle(session.startTime.formatted(date: .abbreviated, time: .omitted))
             .navigationBarTitleDisplayMode(.large)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .background(Color.appBackground.ignoresSafeArea())
             .interactiveDismissDisabled()
         }
         .sensoryFeedback(.success, trigger: savedCount)
@@ -170,7 +169,7 @@ struct SessionDetailView: View {
         }
         .navigationTitle(session.startDate.formatted(date: .abbreviated, time: .shortened))
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(Color.appBackground.ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) {

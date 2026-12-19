@@ -27,7 +27,7 @@ struct HoldToFinishButton: View {
                 .contentTransition(.opacity)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 52)
+        .frame(height: 56)
         .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: holdDuration, maximumDistance: 40) {
             progress = 1

@@ -10,11 +10,9 @@ struct RouteMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.isUserInteractionEnabled = false
-        map.mapType = .mutedStandard
+        MapLook.apply(to: map)
         map.isPitchEnabled = false
-        map.showsBuildings = true
         map.delegate = context.coordinator
-        map.pointOfInterestFilter = .includingAll
         return map
     }
 
@@ -25,8 +23,8 @@ struct RouteMapView: UIViewRepresentable {
 
         if coordinates.count > 1 {
             let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
-            for line in segments ?? [coordinates] where line.count > 1 {
-                map.addOverlay(MKPolyline(coordinates: line, count: line.count))
+            for line in segments ?? [coordinates] {
+                MapLook.addRoute(line, to: map)
             }
             context.coordinator.frame(polyline.boundingMapRect, in: map)
         } else if let only = coordinates.first {
@@ -73,22 +71,16 @@ struct RouteMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            guard let polyline = overlay as? MKPolyline else {
-                return MKOverlayRenderer(overlay: overlay)
-            }
-            let r = MKPolylineRenderer(polyline: polyline)
-            r.strokeColor = .systemGreen
-            r.lineWidth = 5
-            r.lineCap = .round
-            r.lineJoin = .round
-            return r
+            MapLook.renderer(for: overlay)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard !(annotation is MKUserLocation) else { return nil }
             let view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: nil)
             let isStart = annotation.title == "Start"
-            view.markerTintColor = isStart ? .systemGreen : .systemRed
+            // Start in the accent colour; finish in black (white in dark mode), like a finish flag.
+            view.markerTintColor = isStart ? .appAccent : .label
+            view.glyphTintColor = isStart ? .white : .systemBackground
             view.glyphImage = UIImage(systemName: isStart ? "flag.fill" : "flag.checkered")
             view.displayPriority = .required
             return view

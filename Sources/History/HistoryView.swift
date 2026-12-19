@@ -22,6 +22,7 @@ struct HistoryView: View {
                     list
                 }
             }
+            .background(Color.appBackground.ignoresSafeArea())
             .navigationTitle("History")
             .navigationDestination(for: Session.self) { SessionDetailView(session: $0) }
             .toolbar {
@@ -68,12 +69,14 @@ struct HistoryView: View {
                         for index in offsets { context.delete(group.sessions[index]) }
                         try? context.save()
                     }
+                    .listRowBackground(Color.cardBackground)
                 } header: {
                     Text(group.month.formatted(.dateTime.month(.wide).year()))
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
     }
 
     private func deleteAll() {
@@ -102,8 +105,7 @@ struct HistoryRow: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                Text(session.distance.formattedDistance(units))
-                    .font(.headline.monospacedDigit())
+                MetricText(session.distance.formattedDistance(units), size: 18)
                 Text(session.movingTime.formattedDuration)
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)

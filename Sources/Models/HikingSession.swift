@@ -53,8 +53,11 @@ nonisolated struct HikingSession: Identifiable {
     var maxAltitude: Double { waypoints.map(\.altitude).max() ?? 0 }
     var minAltitude: Double { waypoints.map(\.altitude).min() ?? 0 }
 
+    /// The fastest GPS speed reading. GPS speed is smoothed, so it can read below the average
+    /// over the whole session; the average is then used, so the maximum is never shown lower.
     var maxSpeed: Double {
-        waypoints.compactMap { $0.speed > 0 ? $0.speed : nil }.max() ?? 0
+        let fastest = waypoints.compactMap { $0.speed > 0 ? $0.speed : nil }.max() ?? 0
+        return max(fastest, averageSpeed)
     }
 
     var averageSpeed: Double {

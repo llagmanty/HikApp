@@ -19,13 +19,18 @@ struct SettingsView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
-                    unitsSection
-                    healthSection
-                    weatherSection
-                    privacySection
-                    dataSection
-                    aboutSection
+                    Group {
+                        unitsSection
+                        healthSection
+                        weatherSection
+                        privacySection
+                        dataSection
+                        aboutSection
+                    }
+                    .listRowBackground(Color.cardBackground)
                 }
+                .scrollContentBackground(.hidden)
+                .background(Color.appBackground.ignoresSafeArea())
                 #if DEBUG && targetEnvironment(simulator)
                 .onChange(of: TourDriver.shared.scrollSettingsToEnd) { _, scroll in
                     if scroll { proxy.scrollTo("about", anchor: .bottom) }
