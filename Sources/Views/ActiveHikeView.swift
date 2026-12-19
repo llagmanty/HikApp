@@ -22,7 +22,8 @@ struct ActiveHikeView: View {
             MapViewRepresentable(
                 points: recorder.points,
                 currentLocation: recorder.currentLocation,
-                isFollowing: $isFollowing
+                isFollowing: $isFollowing,
+                units: units
             )
             .ignoresSafeArea()
 
@@ -37,19 +38,14 @@ struct ActiveHikeView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
                 Spacer()
-                controlBar
+                controlPanel
             }
         }
         .overlay(alignment: .bottomTrailing) {
             if !isFollowing {
-                Button("Re-centre", systemImage: "location.fill") { isFollowing = true }
-                    .labelStyle(.iconOnly)
-                    .font(.title3)
-                    .frame(width: 52, height: 52)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                RailButton(title: "Re-centre", systemImage: "location.fill") { isFollowing = true }
                     .padding(.trailing, 16)
-                    .padding(.bottom, 104)
+                    .padding(.bottom, 186)
                     .transition(.opacity)
             }
         }
@@ -83,28 +79,51 @@ struct ActiveHikeView: View {
 
     // MARK: - Controls
 
-    /// Pause or Resume, and Finish (press and hold), in the bottom third for one-handed use.
-    private var controlBar: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
+    /// The panel at the bottom, like Tesar's timeline: a round Pause/Resume button, the state,
+    /// Finish (press and hold), and the elevation profile so far. In the bottom third for one-handed use.
+    private var controlPanel: some View {
+        let paused = recorder.state == .paused
+        return VStack(spacing: 14) {
+            HStack(spacing: 14) {
                 Button(action: togglePause) {
-                    Label(
-                        recorder.state == .paused ? "Resume" : "Pause",
-                        systemImage: recorder.state == .paused ? "play.fill" : "pause.fill"
-                    )
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .contentShape(Capsule())
+                    Image(systemName: paused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Palette.buttonText)
+                        .frame(width: 52, height: 52)
+                        .background(Palette.buttonFill, in: Circle())
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .tint(recorder.state == .paused ? .accentColor : nil)
+                .accessibilityLabel(paused ? "Resume" : "Pause")
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(paused ? "Paused" : "Recording")
+                        .font(.headline.weight(.regular))
+                        .foregroundStyle(paused ? Palette.caution : Palette.primary)
+                    if let start = recorder.startDate {
+                        Text("Since \(start.formatted(date: .omitted, time: .shortened))")
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(Palette.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+
+                Spacer(minLength: 8)
 
                 HoldToFinishButton(action: finishSession)
+                    .frame(width: 150)
             }
+
+            ElevationProfileChart(
+                profile: RouteGeometry.profile(of: recorder.points, maxPoints: 80),
+                units: units,
+                compact: true
+            )
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
+        .padding(16)
+        .surface(Palette.panel, radius: 26)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     // MARK: - Session lifecycle

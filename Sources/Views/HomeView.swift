@@ -20,12 +20,17 @@ struct HomeView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // Muted map fills the screen; a soft fade at the bottom keeps the controls readable.
+            // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
             HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate)
                 .ignoresSafeArea()
             LinearGradient(
-                colors: [Color.appBackground.opacity(0), Color.appBackground.opacity(0.85)],
-                startPoint: .center,
+                stops: [
+                    .init(color: Palette.background.opacity(0.7), location: 0),
+                    .init(color: Palette.background.opacity(0), location: 0.18),
+                    .init(color: Palette.background.opacity(0), location: 0.5),
+                    .init(color: Palette.background.opacity(0.9), location: 1),
+                ],
+                startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
@@ -33,14 +38,17 @@ struct HomeView: View {
 
             bottomSection
         }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .top) {
             WeatherWidget(
                 temperature: weatherManager.temperature,
                 symbolName: weatherManager.symbolName,
-                isFetching: weatherManager.isFetching
+                isFetching: weatherManager.isFetching,
+                condition: weatherManager.condition,
+                windSpeed: weatherManager.windSpeed,
+                windDirection: weatherManager.windDirection
             )
-            .padding(.leading, 20)
             .padding(.top, 8)
+            .padding(.horizontal, 72)
             .opacity(weatherEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) ? 1 : 0)
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
@@ -79,15 +87,14 @@ struct HomeView: View {
             StatsView()
                 .modelContext(context)
         }
-        .overlay(alignment: .topTrailing) {
-            GlassEffectContainer {
-                HStack(spacing: 10) {
-                    circleButton("History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
-                    circleButton("Stats", systemImage: "chart.bar.fill") { showingStats = true }
-                    circleButton("Settings", systemImage: "gearshape") { showingSettings = true }
-                }
+        .overlay(alignment: .topLeading) {
+            // A rail of small square buttons, as on the Tesar map.
+            VStack(spacing: 8) {
+                RailButton(title: "History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
+                RailButton(title: "Stats", systemImage: "chart.bar") { showingStats = true }
+                RailButton(title: "Settings", systemImage: "gearshape") { showingSettings = true }
             }
-            .padding(.trailing, 20)
+            .padding(.leading, 16)
             .padding(.top, 4)
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
@@ -135,94 +142,85 @@ struct HomeView: View {
         }
     }
 
-    private func circleButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: systemImage, action: action)
-            .labelStyle(.iconOnly)
-            .font(.body.weight(.semibold))
-            .frame(width: 48, height: 48)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-    }
+    // MARK: - Bottom panel
 
-    // MARK: - Bottom
-
+    /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
+    /// where data goes), a small bar per day, and Start.
     private var bottomSection: some View {
-        VStack(spacing: 14) {
-            // Before the first save, say where data goes; after that, show the week.
+        VStack(alignment: .leading, spacing: 16) {
             if sessions.isEmpty {
-                privacyBadge
+                firstRun
             } else {
-                thisWeekCard
+                thisWeek
             }
             startButton
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
+        .padding(18)
+        .surface(Palette.panel, radius: 28)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     private var startButton: some View {
         Button(action: handleStart) {
             Label("Start", systemImage: "play.fill")
-                .font(.title3.bold())
-                .frame(maxWidth: .infinity, minHeight: 60)
-                .contentShape(Capsule())
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.capsule)
-        .tint(.accentColor)
+        .buttonStyle(PrimaryButtonStyle())
         .accessibilityHint("Starts recording a hike or walk.")
     }
 
-    private var thisWeekCard: some View {
+    private var thisWeek: some View {
         let week = StatsCalculator.summary(of: sessions.map(\.stat), period: .week, containing: Date())
+        let last = week.interval.end.addingTimeInterval(-1)
         return Button {
             showingStats = true
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    EyebrowLabel("This week")
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("This week")
+                            .font(.headline.weight(.regular))
+                            .foregroundStyle(Palette.primary)
+                        Text("\(week.interval.start.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day()))")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.secondary)
+                    }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.tertiary)
                 }
                 HStack(alignment: .firstTextBaseline) {
                     weekValue(week.distance.formattedDistance(units), label: "Distance")
                     Spacer()
-                    weekValue(week.movingTime.formattedHoursMinutes, label: "Time")
+                    weekValue(week.movingTime.formattedHoursMinutes, label: "Moving time")
                     Spacer()
                     weekValue("\(week.count)", label: week.count == 1 ? "Session" : "Sessions")
                 }
+                WeekBars(days: week.days)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityHint("Opens Stats")
     }
 
     private func weekValue(_ value: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            MetricText(value, size: 22)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            MetricText(value, size: 26)
+            EyebrowLabel(label)
         }
     }
 
-    private var privacyBadge: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.shield.fill")
-                .foregroundStyle(Color.accentColor)
-            Text("No login · No cloud · Saved only on this iPhone")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    private var firstRun: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Ready when you are")
+                .font(.headline.weight(.regular))
+                .foregroundStyle(Palette.primary)
+            Label("No login · No cloud · Saved only on this iPhone", systemImage: "lock")
+                .font(.footnote)
+                .foregroundStyle(Palette.secondary)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
     }
 
     // MARK: - Actions

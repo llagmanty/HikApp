@@ -37,7 +37,7 @@ struct StatsView: View {
                 .padding(.horizontal)
                 .padding(.bottom, 24)
             }
-            .background(Color.appBackground.ignoresSafeArea())
+            .topoBackground(opacity: 0.25)
             .navigationTitle("Stats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -67,10 +67,11 @@ struct StatsView: View {
 
             VStack(spacing: 2) {
                 Text(title(for: interval, isCurrent: isCurrent))
-                    .font(.headline)
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(Palette.primary)
                 Text(range(of: interval))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondary)
             }
             .accessibilityElement(children: .combine)
 
@@ -108,8 +109,8 @@ struct StatsView: View {
     private func totals(_ summary: StatsSummary) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             MetricCard(label: "Distance", value: summary.distance.formattedDistance(units))
-            MetricCard(label: "Moving Time", value: summary.movingTime.formattedHoursMinutes)
-            MetricCard(label: "Elevation Gain", value: summary.elevationGain.formattedElevation(units))
+            MetricCard(label: "Moving time", value: summary.movingTime.formattedHoursMinutes)
+            MetricCard(label: "Climbed", value: summary.elevationGain.formattedElevation(units))
             MetricCard(label: summary.count == 1 ? "Session" : "Sessions", value: "\(summary.count)")
         }
     }
@@ -125,42 +126,71 @@ struct StatsView: View {
 
     private func chartCard(_ summary: StatsSummary) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            EyebrowLabel("Distance per day · \(units.distanceUnit)")
+            SectionTitle("Distance per day", trailing: units.distanceUnit)
 
             Chart(summary.days) { day in
                 BarMark(
                     x: .value("Day", day.date, unit: .day),
                     y: .value("Distance", units.distanceValue(day.distance))
                 )
-                .foregroundStyle(Color.accentColor.gradient)
-                .cornerRadius(4)
+                .foregroundStyle(Calendar.current.isDateInToday(day.date) ? Palette.accent : Palette.sage)
+                .cornerRadius(3)
                 .accessibilityLabel(Text(day.date.formatted(.dateTime.weekday(.wide).month().day())))
                 .accessibilityValue(Text(day.distance.formattedDistance(units)))
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day, count: period == .week ? 1 : 7)) { value in
-                    AxisGridLine()
+                    AxisGridLine().foregroundStyle(Palette.hairline)
                     AxisValueLabel(centered: period == .week) {
                         Text(axisLabel(value.as(Date.self)))
+                            .font(.caption2)
+                            .foregroundStyle(Palette.tertiary)
                     }
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading) { _ in
-                    AxisGridLine()
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { _ in
+                    AxisGridLine().foregroundStyle(Palette.hairline)
                     AxisValueLabel()
+                        .font(.caption2)
+                        .foregroundStyle(Palette.tertiary)
                 }
             }
             .frame(height: 200)
             .overlay {
                 if summary.count == 0 {
                     Text("No hikes or walks")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.tertiary)
                 }
             }
         }
         .padding(16)
-        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .surface(radius: 16)
+    }
+}
+
+/// A small bar for each day of the week, with today's in the accent colour. Used on Home.
+struct WeekBars: View {
+    let days: [StatsDay]
+
+    var body: some View {
+        let longest = max(days.map(\.distance).max() ?? 0, 1)
+        HStack(alignment: .bottom, spacing: 6) {
+            ForEach(days) { day in
+                let isToday = Calendar.current.isDateInToday(day.date)
+                VStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(day.distance > 0 ? (isToday ? Palette.accent : Palette.sage) : Palette.hairline)
+                        .frame(height: max(3, 26 * day.distance / longest))
+                        .frame(height: 26, alignment: .bottom)
+                    Text(day.date.formatted(.dateTime.weekday(.narrow)))
+                        .font(.caption2)
+                        .foregroundStyle(isToday ? Palette.primary : Palette.tertiary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

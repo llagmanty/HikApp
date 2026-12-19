@@ -127,7 +127,8 @@ enum ScreenshotTour {
                 try? await Task.sleep(for: .seconds(step.wait))
                 for style in [UIUserInterfaceStyle.dark, .light] {
                     setStyle(style)
-                    try? await Task.sleep(for: .milliseconds(700))
+                    // Long enough for the map to load tiles in the new style.
+                    try? await Task.sleep(for: .milliseconds(2_200))
                     capture(to: folder.appendingPathComponent("\(step.name)-\(style == .dark ? "dark" : "light").png"))
                 }
                 setStyle(.unspecified)

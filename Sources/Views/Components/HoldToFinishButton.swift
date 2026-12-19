@@ -14,20 +14,23 @@ struct HoldToFinishButton: View {
     var body: some View {
         ZStack {
             Capsule()
-                .fill(Color.red.opacity(isHolding ? 0.85 : 1))
+                .fill(Palette.alert.opacity(isHolding ? 0.85 : 1))
             GeometryReader { geo in
                 Capsule()
                     .fill(Color.white.opacity(0.28))
                     .frame(width: geo.size.width * progress)
             }
             .clipShape(Capsule())
-            Label(isHolding ? "Keep holding" : "Hold to Finish", systemImage: "stop.fill")
-                .font(.headline)
+            Label(isHolding ? "Keep holding" : "Hold to finish", systemImage: "stop.fill")
+                .font(.subheadline.weight(.semibold))
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 56)
+        .frame(height: 52)
         .contentShape(Capsule())
         .onLongPressGesture(minimumDuration: holdDuration, maximumDistance: 40) {
             progress = 1

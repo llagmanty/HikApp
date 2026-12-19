@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 @main
 struct HikApp: App {
@@ -9,6 +10,14 @@ struct HikApp: App {
     @State private var recorder = SessionRecorder()
     @State private var history = HistoryStore()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // Titles in the same light weight as the numbers.
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .light)]
+        bar.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .regular)]
+        UISwitch.appearance().onTintColor = .appAccent
+    }
 
     var body: some Scene {
         WindowGroup {

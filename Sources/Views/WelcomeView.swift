@@ -33,33 +33,26 @@ struct WelcomeView: View {
     // MARK: - Layers
 
     private var background: some View {
-        ZStack {
-            Color(red: 0x0A / 255, green: 0x0B / 255, blue: 0x0D / 255)
-            RadialGradient(
-                colors: [Color.accentColor.opacity(0.35), .clear],
-                center: .center,
-                startRadius: 10,
-                endRadius: 360
-            )
-        }
+        TopoBackground(opacity: 1)
+            .environment(\.colorScheme, .dark)
     }
 
     private var hero: some View {
         VStack(spacing: 24) {
             Image(systemName: "figure.hiking")
-                .font(.system(size: 96, weight: .thin))
-                .foregroundStyle(Color.accentColor)
+                .font(.system(size: 88, weight: .ultraLight))
+                .foregroundStyle(Color(UIColor(hex: 0xA1AB74)))
                 .scaleEffect(appeared ? 1 : 0.7)
                 .opacity(appeared ? 1 : 0)
 
             VStack(spacing: 8) {
                 Text("HikApp")
-                    .font(.system(size: 46, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 46, weight: .light))
+                    .foregroundStyle(Color(UIColor.tagText))
 
                 Text("Track your hike.\nLeave no trace.")
                     .font(.title3)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(Color(UIColor.tagText).opacity(0.75))
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
             }
@@ -79,15 +72,15 @@ struct WelcomeView: View {
         VStack(spacing: 12) {
             Text("Tap anywhere to continue")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(Color(UIColor.tagText).opacity(0.45))
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(.white.opacity(0.15))
+                        .fill(Color(UIColor.tagText).opacity(0.15))
                         .frame(height: 3)
                     Capsule()
-                        .fill(.white.opacity(0.8))
+                        .fill(Color(UIColor.tagText).opacity(0.8))
                         .frame(width: geo.size.width * progress, height: 3)
                 }
             }
@@ -101,10 +94,10 @@ struct WelcomeView: View {
         VStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Color(UIColor.tagText).opacity(0.85))
             Text(text)
                 .font(.caption2.bold())
-                .foregroundStyle(.white.opacity(0.65))
+                .foregroundStyle(Color(UIColor.tagText).opacity(0.65))
         }
     }
 }

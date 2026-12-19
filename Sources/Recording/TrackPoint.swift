@@ -44,3 +44,65 @@ nonisolated struct TrackPoint: Codable, Equatable, Sendable {
         }
     }
 }
+
+/// Altitude at a distance along the route, for the elevation profile.
+nonisolated struct ProfilePoint: Equatable, Sendable, Identifiable {
+    /// Metres from the start.
+    var distance: Double
+    /// Metres.
+    var altitude: Double
+    var id: Double { distance }
+}
+
+/// Shapes drawn from a route: the elevation profile and the markers at each kilometre or mile.
+nonisolated enum RouteGeometry {
+    /// Altitude against distance, thinned to at most `maxPoints` and lightly smoothed.
+    static func profile(of points: [TrackPoint], maxPoints: Int = 120) -> [ProfilePoint] {
+        guard points.count > 1 else { return [] }
+        var result: [ProfilePoint] = [ProfilePoint(distance: 0, altitude: points[0].altitude)]
+        var travelled = 0.0
+        for (previous, point) in zip(points, points.dropFirst()) {
+            if previous.segment == point.segment {
+                travelled += point.location.distance(from: previous.location)
+            }
+            result.append(ProfilePoint(distance: travelled, altitude: point.altitude))
+        }
+        // Average neighbours so GPS noise doesn't show as spikes.
+        let window = 2
+        let smoothed = result.indices.map { i -> ProfilePoint in
+            let range = max(0, i - window)...min(result.count - 1, i + window)
+            let mean = result[range].map(\.altitude).reduce(0, +) / Double(range.count)
+            return ProfilePoint(distance: result[i].distance, altitude: mean)
+        }
+        guard smoothed.count > maxPoints else { return smoothed }
+        let step = Double(smoothed.count - 1) / Double(maxPoints - 1)
+        return (0..<maxPoints).map { smoothed[Int((Double($0) * step).rounded())] }
+    }
+
+    /// Where the route passes each whole `interval` (for example every 1,000 m), skipping pause gaps.
+    /// Returns the marker number (1, 2, 3...) and its coordinate.
+    static func markers(along segments: [[CLLocationCoordinate2D]], every interval: Double) -> [(number: Int, coordinate: CLLocationCoordinate2D)] {
+        guard interval > 0 else { return [] }
+        var result: [(number: Int, coordinate: CLLocationCoordinate2D)] = []
+        var travelled = 0.0
+        var next = interval
+        for line in segments {
+            for (a, b) in zip(line, line.dropFirst()) {
+                let step = CLLocation(latitude: a.latitude, longitude: a.longitude)
+                    .distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+                guard step > 0 else { continue }
+                while travelled + step >= next {
+                    let t = (next - travelled) / step
+                    let coordinate = CLLocationCoordinate2D(
+                        latitude: a.latitude + (b.latitude - a.latitude) * t,
+                        longitude: a.longitude + (b.longitude - a.longitude) * t
+                    )
+                    result.append((Int((next / interval).rounded()), coordinate))
+                    next += interval
+                }
+                travelled += step
+            }
+        }
+        return result
+    }
+}

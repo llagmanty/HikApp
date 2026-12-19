@@ -19,6 +19,7 @@
 		AA000000000000000000002A /* RouteMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001A /* RouteMapView.swift */; };
 		HH0100000000000000000011 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0100000000000000000001 /* Theme.swift */; };
 		HH0200000000000000000011 /* IslandPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0200000000000000000001 /* IslandPill.swift */; };
+		HH0300000000000000000011 /* ElevationProfileChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0300000000000000000001 /* ElevationProfileChart.swift */; };
 		AA000000000000000000002D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001D /* Assets.xcassets */; };
 		AA000000000000000000002E /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001E /* WelcomeView.swift */; };
 		AA000000000000000000002F /* HomeMapBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001F /* HomeMapBackground.swift */; };
@@ -73,6 +74,7 @@
 		AA000000000000000000001A /* RouteMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteMapView.swift; sourceTree = "<group>"; };
 		HH0100000000000000000001 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		HH0200000000000000000001 /* IslandPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandPill.swift; sourceTree = "<group>"; };
+		HH0300000000000000000001 /* ElevationProfileChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevationProfileChart.swift; sourceTree = "<group>"; };
 		AA000000000000000000001D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA000000000000000000001E /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		AA000000000000000000001F /* HomeMapBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMapBackground.swift; sourceTree = "<group>"; };
@@ -216,6 +218,7 @@
 			children = (
 				HH0100000000000000000001 /* Theme.swift */,
 				HH0200000000000000000001 /* IslandPill.swift */,
+				HH0300000000000000000001 /* ElevationProfileChart.swift */,
 				AA0000000000000000000040 /* WalkingFigureView.swift */,
 				AA0000000000000000000047 /* WeatherWidget.swift */,
 				DD0500000000000000000001 /* HoldToFinishButton.swift */,
@@ -405,6 +408,7 @@
 				AA000000000000000000002A /* RouteMapView.swift in Sources */,
 				HH0100000000000000000011 /* Theme.swift in Sources */,
 				HH0200000000000000000011 /* IslandPill.swift in Sources */,
+				HH0300000000000000000011 /* ElevationProfileChart.swift in Sources */,
 				AA000000000000000000002E /* WelcomeView.swift in Sources */,
 				AA000000000000000000002F /* HomeMapBackground.swift in Sources */,
 				AA0000000000000000000041 /* WalkingFigureView.swift in Sources */,

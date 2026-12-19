@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Animated stick-figure that walks continuously using Canvas + TimelineView.
 struct WalkingFigureView: View {
-    var color: Color = Color.accentColor
+    var color: Color = Palette.accent
     /// Cadence in full cycles per second (≈ 0.9 gives ~108 steps/min).
     var cadence: Double = 0.9
 

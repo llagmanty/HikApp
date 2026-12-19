@@ -21,6 +21,7 @@ struct ContentView: View {
                 HomeView()
             }
         }
+        .tint(Palette.accent)
         #if DEBUG && targetEnvironment(simulator)
         .task { ScreenshotTour.runIfRequested(recorder: recorder, context: context) }
         #endif

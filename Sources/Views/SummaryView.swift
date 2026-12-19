@@ -1,58 +1,63 @@
 import SwiftData
 import SwiftUI
-import MapKit
 
 /// Route map and stats, shared by the review screen after a session and the history detail screen.
+/// Laid out like Tesar's condition panel: three headline cards, a chart, then the details as labelled values.
 struct SummaryContent: View {
     let session: HikingSession
+    var kind: SessionKind = .hike
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
-    var body: some View {
-        VStack(spacing: 24) {
-            routeMap
-            VStack(spacing: 22) {
-                MetricGroup(title: "Overview") {
-                    MetricCard(label: "Distance", value: session.totalDistance.formattedDistance(units))
-                    MetricCard(label: "Moving Time", value: session.duration.formattedDuration)
-                    MetricCard(label: "Avg Pace", value: session.averageSpeed.formattedPace(units))
-                    if let steps = session.steps {
-                        MetricCard(label: "Steps", value: steps.formatted())
-                    }
-                }
-                MetricGroup(title: "Elevation") {
-                    MetricCard(label: "Gain", value: session.elevationGain.formattedElevation(units), systemImage: "arrow.up.right")
-                    MetricCard(label: "Loss", value: session.elevationLoss.formattedElevation(units), systemImage: "arrow.down.right")
-                    MetricCard(label: "Highest Point", value: session.maxAltitude.formattedElevation(units), systemImage: "mountain.2")
-                }
-                MetricGroup(title: "Speed") {
-                    MetricCard(label: "Average", value: session.averageSpeed.formattedSpeed(units))
-                    MetricCard(label: "Max", value: session.maxSpeed.formattedSpeed(units))
-                }
-                if session.averageHeartRate != nil || session.activeCalories > 0 {
-                    MetricGroup(title: "Body") {
-                        if let avg = session.averageHeartRate {
-                            MetricCard(label: "Avg Heart Rate", value: "\(Int(avg)) bpm", systemImage: "heart.fill", tint: .red)
-                        }
-                        if let maxHR = session.maxHeartRate {
-                            MetricCard(label: "Max Heart Rate", value: "\(Int(maxHR)) bpm", systemImage: "heart.fill", tint: .red)
-                        }
-                        if session.activeCalories > 0 {
-                            MetricCard(label: "Active Calories", value: String(format: "%.0f kcal", session.activeCalories), systemImage: "flame.fill", tint: .orange)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
+    private var trackPoints: [TrackPoint] {
+        session.routePoints.isEmpty ? session.waypoints.map { TrackPoint($0, segment: 0) } : session.routePoints
     }
 
-    private var routeMap: some View {
-        RouteMapView(coordinates: session.coordinates, segments: session.routeSegments)
-            .frame(height: 280)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .padding(.horizontal)
-            .padding(.top, 4)
-            .accessibilityLabel("Route map")
+    var body: some View {
+        VStack(spacing: 28) {
+            RouteMapCard(coordinates: session.coordinates, segments: session.routeSegments, units: units)
+
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("This \(kind.title.lowercased())", trailing: session.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                HStack(spacing: 8) {
+                    MetricCard(label: "Distance", value: session.totalDistance.formattedDistance(units))
+                    MetricCard(label: "Moving time", value: session.duration.formattedDuration)
+                    MetricCard(label: "Climbed", value: session.elevationGain.formattedElevation(units))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle("Elevation", trailing: "\(session.elevationLoss.formattedElevation(units)) down")
+                ElevationProfileChart(profile: RouteGeometry.profile(of: trackPoints), units: units)
+                    .padding(14)
+                    .surface(radius: 14)
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                SectionTitle("Details")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], alignment: .leading, spacing: 16) {
+                    KeyValue(label: "Average pace", value: session.averageSpeed.formattedPace(units))
+                    KeyValue(label: "Average speed", value: session.averageSpeed.formattedSpeed(units))
+                    KeyValue(label: "Top speed", value: session.maxSpeed.formattedSpeed(units))
+                    KeyValue(label: "Steps", value: session.steps.map { $0.formatted() } ?? "–")
+                    KeyValue(label: "Highest point", value: session.maxAltitude.formattedElevation(units))
+                    KeyValue(label: "Lowest point", value: session.minAltitude.formattedElevation(units))
+                    KeyValue(label: "Started", value: session.startTime.formatted(date: .omitted, time: .shortened))
+                    KeyValue(label: "Finished", value: (session.endTime ?? session.startTime.addingTimeInterval(session.duration)).formatted(date: .omitted, time: .shortened))
+                    if let avg = session.averageHeartRate {
+                        KeyValue(label: "Average heart rate", value: "\(Int(avg)) bpm")
+                    }
+                    if let maxHR = session.maxHeartRate {
+                        KeyValue(label: "Top heart rate", value: "\(Int(maxHR)) bpm")
+                    }
+                    if session.activeCalories > 0 {
+                        KeyValue(label: "Active calories", value: String(format: "%.0f kcal", session.activeCalories))
+                    }
+                }
+                .padding(16)
+                .surface(radius: 14)
+            }
+        }
+        .padding(.horizontal)
     }
 }
 
@@ -67,7 +72,6 @@ struct SessionKindPicker: View {
             }
         }
         .pickerStyle(.segmented)
-        .padding(.horizontal)
     }
 }
 
@@ -85,17 +89,18 @@ struct SummaryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 24) {
+                    header
                     SessionKindPicker(kind: $kind)
-                    SummaryContent(session: session)
+                        .padding(.horizontal)
+                    SummaryContent(session: session, kind: kind)
                     privacyNote
                 }
                 .padding(.bottom, 24)
             }
             .safeAreaInset(edge: .bottom) { actions }
-            .navigationTitle(session.startTime.formatted(date: .abbreviated, time: .omitted))
-            .navigationBarTitleDisplayMode(.large)
-            .background(Color.appBackground.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .topoBackground(opacity: 0.25)
             .interactiveDismissDisabled()
         }
         .sensoryFeedback(.success, trigger: savedCount)
@@ -114,35 +119,53 @@ struct SummaryView: View {
         }
     }
 
-    private var actions: some View {
-        VStack(spacing: 10) {
-            Button {
-                onSave(kind)
-                savedCount += 1
-                dismiss()
-            } label: {
-                Text("Save \(kind.title)")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Finished")
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondary)
+            Text(session.startTime.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(Palette.primary)
+            Text(timeRange)
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(Palette.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .accessibilityElement(children: .combine)
+    }
 
+    private var timeRange: String {
+        let end = session.endTime ?? session.startTime.addingTimeInterval(session.duration)
+        return "\(session.startTime.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
             Button("Discard", role: .destructive) {
                 showDiscardConfirm = true
             }
-            .font(.subheadline.weight(.semibold))
-            .frame(minHeight: 44)
+            .buttonStyle(OutlineButtonStyle(color: Palette.alert))
+            .frame(width: 120)
+
+            Button("Save \(kind.title)") {
+                onSave(kind)
+                savedCount += 1
+                dismiss()
+            }
+            .buttonStyle(PrimaryButtonStyle())
         }
         .padding(.horizontal)
-        .padding(.top, 8)
-        .background(.bar)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(Palette.background.opacity(0.96).ignoresSafeArea(edges: .bottom))
     }
 
     private var privacyNote: some View {
-        Label("Saved only on this iPhone. Nothing is uploaded.", systemImage: "lock.shield.fill")
+        Label("Saved only on this iPhone. Nothing is uploaded.", systemImage: "lock")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Palette.tertiary)
             .padding(.horizontal)
     }
 }
@@ -156,20 +179,23 @@ struct SessionDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 SessionKindPicker(kind: $session.kind)
-                SummaryContent(session: session.summary)
+                    .padding(.horizontal)
+                SummaryContent(session: session.summary, kind: session.kind)
                 if session.healthWorkoutID != nil {
-                    Label("Saved to Apple Health", systemImage: "heart.text.square.fill")
+                    Label("Saved to Apple Health", systemImage: "heart.text.square")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.tertiary)
+                        .padding(.horizontal)
                 }
             }
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .navigationTitle(session.startDate.formatted(date: .abbreviated, time: .shortened))
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color.appBackground.ignoresSafeArea())
+        .topoBackground(opacity: 0.25)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Delete", systemImage: "trash", role: .destructive) {

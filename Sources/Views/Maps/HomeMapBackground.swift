@@ -2,14 +2,14 @@ import SwiftUI
 import MapKit
 import CoreLocation
 
-/// Non-interactive map used as the HomeView background.
-/// Centers on the user's location with a 3D tilt when available.
+/// Non-interactive map behind Home: dimmed satellite terrain in dark mode, the muted map in light mode,
+/// tilted over the user's location.
 struct HomeMapBackground: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D?
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
-        MapLook.apply(to: map)
+        map.delegate = context.coordinator
         map.showsUserLocation = true
         map.isUserInteractionEnabled = false
         map.setCamera(camera(for: coordinate), animated: false)
@@ -17,16 +17,32 @@ struct HomeMapBackground: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        let dark = context.environment.colorScheme == .dark
+        if context.coordinator.appliedDark != dark {
+            context.coordinator.appliedDark = dark
+            MapLook.apply(to: map, dark: dark)
+            MapLook.draw([], on: map, dark: dark, units: .automatic, finished: false)
+        }
         guard let coord = coordinate else { return }
         map.setCamera(camera(for: coord), animated: true)
     }
 
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        var appliedDark: Bool?
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            MapLook.renderer(for: overlay, dark: appliedDark ?? false)
+        }
+    }
+
     private func camera(for coord: CLLocationCoordinate2D?) -> MKMapCamera {
         MKMapCamera(
-            lookingAtCenter: coord ?? CLLocationCoordinate2D(latitude: 37.3318, longitude: -122.0312),
-            fromDistance: 1400,
-            pitch: 50,
-            heading: 15
+            lookingAtCenter: coord ?? CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637),
+            fromDistance: 2_200,
+            pitch: 58,
+            heading: 20
         )
     }
 }

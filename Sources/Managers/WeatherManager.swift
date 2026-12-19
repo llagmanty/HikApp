@@ -7,6 +7,11 @@ final class WeatherManager: ObservableObject {
     @Published var temperature: Measurement<UnitTemperature>?
     @Published var symbolName: String = "cloud"
     @Published var isFetching = false
+    /// For example "Mostly Cloudy".
+    @Published var condition: String?
+    @Published var windSpeed: Measurement<UnitSpeed>?
+    /// Compass point the wind comes from, for example "NE".
+    @Published var windDirection: String?
 
     private let service = WeatherService.shared
     private var lastFetchDate: Date?
@@ -24,6 +29,9 @@ final class WeatherManager: ObservableObject {
     func clear() {
         temperature = nil
         symbolName = "cloud"
+        condition = nil
+        windSpeed = nil
+        windDirection = nil
         lastFetchDate = nil
         lastFetchLocation = nil
     }
@@ -48,6 +56,9 @@ final class WeatherManager: ObservableObject {
             guard Self.isEnabled else { return }
             temperature = weather.currentWeather.temperature
             symbolName = weather.currentWeather.symbolName
+            condition = weather.currentWeather.condition.description
+            windSpeed = weather.currentWeather.wind.speed
+            windDirection = weather.currentWeather.wind.compassDirection.abbreviation
             lastFetchDate = Date()
             lastFetchLocation = location
         } catch {

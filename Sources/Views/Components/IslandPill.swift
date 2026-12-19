@@ -37,8 +37,12 @@ struct IslandPill: View {
             .padding(.horizontal, expanded ? 22 : 18)
             .padding(.vertical, expanded ? 20 : 0)
             .frame(minWidth: 210, maxWidth: expanded ? .infinity : nil, minHeight: 52)
-            .background(.black, in: RoundedRectangle(cornerRadius: expanded ? 34 : 26, style: .continuous))
-            .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
+            .background(Color(UIColor(hex: 0x0B1514)), in: RoundedRectangle(cornerRadius: expanded ? 30 : 26, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: expanded ? 30 : 26, style: .continuous)
+                    .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
             .environment(\.colorScheme, .dark)
         }
         .contentShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
@@ -70,14 +74,13 @@ struct IslandPill: View {
         HStack(spacing: 12) {
             statusIcon
             Text(time)
-                .font(.system(size: 19, weight: .bold).monospacedDigit())
-            Capsule()
-                .fill(.white.opacity(0.25))
+                .font(.system(size: 19, weight: .medium).monospacedDigit())
+                .foregroundStyle(Palette.primary)
+            Rectangle()
+                .fill(.white.opacity(0.14))
                 .frame(width: 1, height: 18)
-            Text(recorder.distance.formattedDistance(units))
-                .font(.system(size: 17, weight: .semibold).monospacedDigit())
+            MetricText(recorder.distance.formattedDistance(units), size: 17)
         }
-        .foregroundStyle(.white)
         .lineLimit(1)
         .fixedSize()
     }
@@ -86,12 +89,12 @@ struct IslandPill: View {
         if recorder.state == .paused {
             Image(systemName: "pause.fill")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Palette.caution)
                 .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
                 .accessibilityLabel("Paused")
         } else {
             Circle()
-                .fill(Color.accentColor)
+                .fill(Palette.accent)
                 .frame(width: 9, height: 9)
                 .accessibilityLabel("Recording")
         }
@@ -102,42 +105,42 @@ struct IslandPill: View {
     private func expandedContent(time: String, seconds: Double) -> some View {
         let averageSpeed = seconds > 0 ? recorder.distance / seconds : 0
         return VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    EyebrowLabel(recorder.state == .paused ? "Paused" : "Time",
-                                 color: recorder.state == .paused ? .orange : nil)
+            HStack(alignment: .lastTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(time)
-                        .font(.system(size: 38, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .font(.system(size: 44, weight: .light).monospacedDigit())
+                        .foregroundStyle(Palette.primary)
+                    EyebrowLabel(recorder.state == .paused ? "Paused" : "Moving time",
+                                 color: recorder.state == .paused ? Palette.caution : nil)
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 4) {
-                    EyebrowLabel("Distance")
+                VStack(alignment: .trailing, spacing: 2) {
                     MetricText(recorder.distance.formattedDistance(units), size: 30)
-                        .foregroundStyle(.white)
+                    EyebrowLabel("Distance")
                 }
             }
 
+            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 16) {
                 GridRow {
-                    cell("Avg Pace", averageSpeed.formattedPace(units))
-                    cell("Elev. Gain", recorder.elevation.gain.formattedElevation(units))
+                    cell("Pace", averageSpeed.formattedPace(units))
+                    cell("Climbed", recorder.elevation.gain.formattedElevation(units))
                     cell("Steps", recorder.steps.formatted())
                 }
                 GridRow {
-                    cell("Heart Rate", heartRate.map { "\(Int($0)) bpm" } ?? "– bpm", tint: heartRate == nil ? nil : .red)
+                    cell("Heart rate", heartRate.map { "\(Int($0)) bpm" } ?? "– bpm", tint: heartRate == nil ? nil : Palette.alert)
                     cell("Calories", calories > 0 ? String(format: "%.0f kcal", calories) : "– kcal")
-                    cell("Temp", temperature ?? "–")
+                    cell("Weather", temperature ?? "–")
                 }
             }
         }
     }
 
     private func cell(_ label: String, _ value: String, tint: Color? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
+            MetricText(value, size: 21)
             EyebrowLabel(label, color: tint)
-            MetricText(value, size: 20)
-                .foregroundStyle(.white)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

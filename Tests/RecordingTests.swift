@@ -107,3 +107,41 @@ struct SessionCheckpointTests {
         #expect(session.waypoints.count == 1)
     }
 }
+
+@Suite("Route geometry")
+struct RouteGeometryTests {
+    private func point(_ lon: Double, alt: Double, segment: Int = 0) -> TrackPoint {
+        TrackPoint(CLLocation(coordinate: CLLocationCoordinate2D(latitude: 0, longitude: lon), altitude: alt,
+                              horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()), segment: segment)
+    }
+
+    @Test func profileFollowsDistance() {
+        // 0.001° of longitude at the equator is about 111 m.
+        let points = (0..<5).map { point(Double($0) * 0.001, alt: 100) }
+        let profile = RouteGeometry.profile(of: points)
+        #expect(profile.count == 5)
+        #expect(profile.first?.distance == 0)
+        #expect(abs((profile.last?.distance ?? 0) - 445) < 2)
+        #expect(profile.allSatisfy { $0.altitude == 100 })
+    }
+
+    @Test func profileIsThinned() {
+        let points = (0..<500).map { point(Double($0) * 0.0001, alt: Double($0)) }
+        #expect(RouteGeometry.profile(of: points, maxPoints: 100).count == 100)
+    }
+
+    @Test func markersAtEachInterval() {
+        // About 2.2 km in a straight line: markers at 1 and 2 km.
+        let line = (0...20).map { CLLocationCoordinate2D(latitude: 0, longitude: Double($0) * 0.001) }
+        let markers = RouteGeometry.markers(along: [line], every: 1_000)
+        #expect(markers.map(\.number) == [1, 2])
+        #expect(abs(markers[0].coordinate.longitude - 0.00898) < 0.0001)
+    }
+
+    @Test func markersSkipPauseGaps() {
+        let first = (0...5).map { CLLocationCoordinate2D(latitude: 0, longitude: Double($0) * 0.001) }
+        let second = (0...5).map { CLLocationCoordinate2D(latitude: 0, longitude: 1 + Double($0) * 0.001) }
+        // Two 556 m pieces, far apart: one marker, not one for the jump between them.
+        #expect(RouteGeometry.markers(along: [first, second], every: 1_000).map(\.number) == [1])
+    }
+}

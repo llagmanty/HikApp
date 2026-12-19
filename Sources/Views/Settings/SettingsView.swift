@@ -30,7 +30,8 @@ struct SettingsView: View {
                     .listRowBackground(Color.cardBackground)
                 }
                 .scrollContentBackground(.hidden)
-                .background(Color.appBackground.ignoresSafeArea())
+                .tint(Palette.accent)
+                .topoBackground(opacity: 0.2)
                 #if DEBUG && targetEnvironment(simulator)
                 .onChange(of: TourDriver.shared.scrollSettingsToEnd) { _, scroll in
                     if scroll { proxy.scrollTo("about", anchor: .bottom) }
@@ -122,7 +123,7 @@ struct SettingsView: View {
             Text(text)
         } icon: {
             Image(systemName: systemImage)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Palette.accent)
         }
     }
 

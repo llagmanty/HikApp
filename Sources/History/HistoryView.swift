@@ -22,7 +22,7 @@ struct HistoryView: View {
                     list
                 }
             }
-            .background(Color.appBackground.ignoresSafeArea())
+            .topoBackground(opacity: 0.25)
             .navigationTitle("History")
             .navigationDestination(for: Session.self) { SessionDetailView(session: $0) }
             .toolbar {
@@ -96,19 +96,20 @@ struct HistoryRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(session.startDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                    .font(.headline)
+                    .font(.body)
+                    .foregroundStyle(Palette.primary)
                 Label(session.kind.title, systemImage: session.kind.symbol)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondary)
             }
 
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                MetricText(session.distance.formattedDistance(units), size: 18)
+                MetricText(session.distance.formattedDistance(units), size: 22)
                 Text(session.movingTime.formattedDuration)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Palette.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -141,9 +142,11 @@ struct RouteThumbnail: View {
                 if point.segment == lastSegment { path.addLine(to: position(point)) } else { path.move(to: position(point)) }
                 lastSegment = point.segment
             }
-            context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            context.stroke(path, with: .color(Palette.accent.opacity(0.3)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+            context.stroke(path, with: .color(Palette.primary), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Palette.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
         .accessibilityHidden(true)
     }
 }
