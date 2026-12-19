@@ -64,6 +64,10 @@ struct ActiveHikeView: View {
         .onChange(of: TourDriver.shared.finishActiveSession) { _, finish in
             if finish { finishSession() }
         }
+        .onChange(of: TourDriver.shared.finishHint) { _, hint in
+            hintTask?.cancel()
+            finishHint = hint
+        }
         #endif
         .sensoryFeedback(.start, trigger: recorder.startDate)
         .sensoryFeedback(.selection, trigger: pauseToggles)

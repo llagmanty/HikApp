@@ -18,6 +18,10 @@ final class TourDriver {
     var statsPeriod: StatsPeriod = .week
     var scrollSettingsToEnd = false
     var expandIsland = false
+    /// Fills the Stop ring to this fraction, as if held.
+    var holdRing: Double = 0
+    /// Pins a hint under the state in the recording panel.
+    var finishHint: String?
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -85,6 +89,43 @@ enum ScreenshotTour {
         },
     ]
 
+    /// Every state of the active session: recording, island open, holding Stop, the tap hint,
+    /// paused, paused with the island open, and the summary after Finish.
+    static let activeSteps: [Step] = [
+        Step(name: "01-recording", wait: 3.5) { recorder, _ in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            TourDriver.shared.showActiveSession = true
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                recorder.debugReplay(sampleRoute())
+            }
+        },
+        Step(name: "02-island-open", wait: 1.5) { _, _ in
+            TourDriver.shared.expandIsland = true
+        },
+        Step(name: "03-holding-stop", wait: 1.2) { _, _ in
+            TourDriver.shared.expandIsland = false
+            TourDriver.shared.holdRing = 0.6
+            TourDriver.shared.finishHint = "Keep holding to finish"
+        },
+        Step(name: "04-tap-hint", wait: 1.0) { _, _ in
+            TourDriver.shared.holdRing = 0
+            TourDriver.shared.finishHint = "Hold the stop button to finish"
+        },
+        Step(name: "05-paused", wait: 1.5) { recorder, _ in
+            TourDriver.shared.finishHint = nil
+            recorder.pause()
+        },
+        Step(name: "06-paused-island-open", wait: 1.5) { _, _ in
+            TourDriver.shared.expandIsland = true
+        },
+        Step(name: "07-summary", wait: 5.0) { _, _ in
+            TourDriver.shared.expandIsland = false
+            TourDriver.shared.finishActiveSession = true
+        },
+    ]
+
     /// The units setting before the tour, put back at the end.
     static var savedUnits: String?
 
@@ -119,10 +160,12 @@ enum ScreenshotTour {
         guard let request = try? String(contentsOf: flag, encoding: .utf8) else { return }
         try? FileManager.default.removeItem(at: flag)
         let folderName = request.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A folder name starting with "active" runs the active-session states.
+        let chosen = folderName.hasPrefix("active") ? activeSteps : steps
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
-            for step in steps {
+            for step in chosen {
                 step.before?(recorder, context)
                 try? await Task.sleep(for: .seconds(step.wait))
                 for style in [UIUserInterfaceStyle.dark, .light] {
@@ -142,6 +185,9 @@ enum ScreenshotTour {
             TourDriver.shared.statsPeriod = .week
             TourDriver.shared.scrollSettingsToEnd = false
             TourDriver.shared.expandIsland = false
+            TourDriver.shared.holdRing = 0
+            TourDriver.shared.finishHint = nil
+            TourDriver.shared.finishActiveSession = false
             UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []

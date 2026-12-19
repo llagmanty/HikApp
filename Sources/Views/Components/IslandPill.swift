@@ -50,6 +50,9 @@ struct IslandPill: View {
         .task(id: expanded) {
             // Fold back on its own after a few seconds.
             guard expanded else { return }
+            #if DEBUG && targetEnvironment(simulator)
+            if TourDriver.shared.expandIsland { return }
+            #endif
             guard (try? await Task.sleep(for: .seconds(6))) != nil else { return }
             withAnimation(animation) { expanded = false }
         }

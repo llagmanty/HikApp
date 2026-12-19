@@ -54,6 +54,12 @@ struct HoldToFinishButton: View {
             }
         }
         .animation(.easeOut(duration: 0.15), value: isHolding)
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.holdRing) { _, value in
+            isHolding = value > 0
+            progress = value
+        }
+        #endif
         .sensoryFeedback(.impact(weight: .light), trigger: isHolding) { _, new in new }
         .accessibilityElement()
         .accessibilityLabel("Finish")
