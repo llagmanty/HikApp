@@ -43,6 +43,9 @@
 		FF0200000000000000000011 /* SessionArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0200000000000000000001 /* SessionArchive.swift */; };
 		FF0300000000000000000011 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0300000000000000000001 /* SettingsView.swift */; };
 		FF0400000000000000000011 /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0400000000000000000001 /* HealthTests.swift */; };
+		GG0100000000000000000011 /* StatsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0100000000000000000001 /* StatsCalculator.swift */; };
+		GG0200000000000000000011 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0200000000000000000001 /* StatsView.swift */; };
+		GG0300000000000000000011 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0300000000000000000001 /* StatsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,6 +99,9 @@
 		FF0200000000000000000001 /* SessionArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionArchive.swift; sourceTree = "<group>"; };
 		FF0300000000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		FF0400000000000000000001 /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
+		GG0100000000000000000001 /* StatsCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsCalculator.swift; sourceTree = "<group>"; };
+		GG0200000000000000000001 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		GG0300000000000000000001 /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +155,7 @@
 				DD0000000000000000000002 /* Recording */,
 				EE0000000000000000000002 /* History */,
 				FF0000000000000000000002 /* Health */,
+				GG0000000000000000000002 /* Stats */,
 				CC0000000000000000000002 /* Debug */,
 			);
 			path = Sources;
@@ -246,6 +253,15 @@
 			path = Health;
 			sourceTree = "<group>";
 		};
+		GG0000000000000000000002 /* Stats */ = {
+			isa = PBXGroup;
+			children = (
+				GG0100000000000000000001 /* StatsCalculator.swift */,
+				GG0200000000000000000001 /* StatsView.swift */,
+			);
+			path = Stats;
+			sourceTree = "<group>";
+		};
 		FF0000000000000000000003 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
@@ -270,6 +286,7 @@
 				DD0600000000000000000001 /* RecordingTests.swift */,
 				EE0400000000000000000001 /* HistoryTests.swift */,
 				FF0400000000000000000001 /* HealthTests.swift */,
+				GG0300000000000000000001 /* StatsTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -403,6 +420,8 @@
 				FF0100000000000000000011 /* WorkoutPlan.swift in Sources */,
 				FF0200000000000000000011 /* SessionArchive.swift in Sources */,
 				FF0300000000000000000011 /* SettingsView.swift in Sources */,
+				GG0100000000000000000011 /* StatsCalculator.swift in Sources */,
+				GG0200000000000000000011 /* StatsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -415,6 +434,7 @@
 				DD0600000000000000000011 /* RecordingTests.swift in Sources */,
 				EE0400000000000000000011 /* HistoryTests.swift in Sources */,
 				FF0400000000000000000011 /* HealthTests.swift in Sources */,
+				GG0300000000000000000011 /* StatsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

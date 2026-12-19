@@ -16,6 +16,7 @@ struct ActiveHikeView: View {
     @State private var sessionFinished = false
     @State private var pauseToggles = 0
     @State private var finishCount = 0
+    @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -33,7 +34,7 @@ struct ActiveHikeView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if weatherManager.temperature != nil || weatherManager.isFetching {
+            if WeatherManager.isEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) {
                 WeatherWidget(
                     temperature: weatherManager.temperature,
                     symbolName: weatherManager.symbolName,
@@ -164,14 +165,14 @@ struct ActiveHikeView: View {
 
     private var statsRow: some View {
         HStack(spacing: 10) {
-            StatTile(label: "Distance", value: recorder.distance.formattedDistance, icon: "map")
-            StatTile(label: "Elev. Gain", value: String(format: "%.0f m", recorder.elevation.gain), icon: "arrow.up.right")
-            StatTile(label: "Speed", value: recorder.currentSpeed.formattedSpeed, icon: "speedometer")
+            StatTile(label: "Distance", value: recorder.distance.formattedDistance(units), icon: "map")
+            StatTile(label: "Elev. Gain", value: recorder.elevation.gain.formattedElevation(units), icon: "arrow.up.right")
+            StatTile(label: "Speed", value: recorder.currentSpeed.formattedSpeed(units), icon: "speedometer")
             if healthKitManager.activeCalories > 0 {
                 StatTile(label: "Calories", value: String(format: "%.0f", healthKitManager.activeCalories), icon: "flame.fill")
             }
             if let temp = weatherManager.temperature {
-                StatTile(label: "Temp", value: temp.localizedString, icon: weatherManager.symbolName)
+                StatTile(label: "Temp", value: temp.formatted(units), icon: weatherManager.symbolName)
             }
         }
     }

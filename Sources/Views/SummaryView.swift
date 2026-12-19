@@ -5,6 +5,7 @@ import MapKit
 /// Route map and stats, shared by the review screen after a session and the history detail screen.
 struct SummaryContent: View {
     let session: HikingSession
+    @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
         VStack(spacing: 20) {
@@ -31,16 +32,16 @@ struct SummaryContent: View {
                 columns: [GridItem(.flexible()), GridItem(.flexible())],
                 spacing: 10
             ) {
-                SummaryStatCard(label: "Distance", value: session.totalDistance.formattedDistance, icon: "map.fill", color: .blue)
+                SummaryStatCard(label: "Distance", value: session.totalDistance.formattedDistance(units), icon: "map.fill", color: .blue)
                 SummaryStatCard(label: "Moving Time", value: session.duration.formattedDuration, icon: "clock.fill", color: .purple)
-                SummaryStatCard(label: "Elev. Gain", value: String(format: "%.0f m", session.elevationGain), icon: "arrow.up.right", color: .green)
-                SummaryStatCard(label: "Elev. Loss", value: String(format: "%.0f m", session.elevationLoss), icon: "arrow.down.right", color: .orange)
-                SummaryStatCard(label: "Avg Speed", value: session.averageSpeed.formattedSpeed, icon: "figure.walk", color: .teal)
-                SummaryStatCard(label: "Max Speed", value: session.maxSpeed.formattedSpeed, icon: "speedometer", color: .red)
+                SummaryStatCard(label: "Elev. Gain", value: session.elevationGain.formattedElevation(units), icon: "arrow.up.right", color: .green)
+                SummaryStatCard(label: "Elev. Loss", value: session.elevationLoss.formattedElevation(units), icon: "arrow.down.right", color: .orange)
+                SummaryStatCard(label: "Avg Speed", value: session.averageSpeed.formattedSpeed(units), icon: "figure.walk", color: .teal)
+                SummaryStatCard(label: "Max Speed", value: session.maxSpeed.formattedSpeed(units), icon: "speedometer", color: .red)
                 if let steps = session.steps {
                     SummaryStatCard(label: "Steps", value: steps.formatted(), icon: "shoeprints.fill", color: .indigo)
                 }
-                SummaryStatCard(label: "Max Altitude", value: String(format: "%.0f m", session.maxAltitude), icon: "mountain.2.fill", color: .indigo)
+                SummaryStatCard(label: "Max Altitude", value: session.maxAltitude.formattedElevation(units), icon: "mountain.2.fill", color: .indigo)
                 if let avg = session.averageHeartRate {
                     SummaryStatCard(label: "Avg Heart Rate", value: "\(Int(avg)) bpm", icon: "heart.fill", color: .red)
                 }

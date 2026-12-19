@@ -12,7 +12,24 @@ final class WeatherManager: ObservableObject {
     private var lastFetchDate: Date?
     private var lastFetchLocation: CLLocation?
 
+    /// UserDefaults key for the Weather switch in Settings (on by default).
+    static let enabledKey = "weatherEnabled"
+
+    /// When off, HikApp makes no network requests at all.
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// Forgets the current weather, for example when the Weather switch is turned off.
+    func clear() {
+        temperature = nil
+        symbolName = "cloud"
+        lastFetchDate = nil
+        lastFetchLocation = nil
+    }
+
     func fetchIfNeeded(for location: CLLocation) async {
+        guard Self.isEnabled else { return }
         if let lastDate = lastFetchDate,
            let lastLoc = lastFetchLocation,
            Date().timeIntervalSince(lastDate) < 900,
@@ -27,6 +44,8 @@ final class WeatherManager: ObservableObject {
         defer { isFetching = false }
         do {
             let weather = try await service.weather(for: location)
+            // The switch may have been turned off while the request was out.
+            guard Self.isEnabled else { return }
             temperature = weather.currentWeather.temperature
             symbolName = weather.currentWeather.symbolName
             lastFetchDate = Date()
@@ -34,15 +53,5 @@ final class WeatherManager: ObservableObject {
         } catch {
             // weather is non-critical
         }
-    }
-}
-
-extension Measurement where UnitType == UnitTemperature {
-    var localizedString: String {
-        let unit: UnitTemperature = Locale.current.measurementSystem == .us ? .fahrenheit : .celsius
-        let fmt = MeasurementFormatter()
-        fmt.unitOptions = .providedUnit
-        fmt.numberFormatter.maximumFractionDigits = 0
-        return fmt.string(from: converted(to: unit))
     }
 }

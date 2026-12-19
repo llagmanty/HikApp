@@ -14,6 +14,9 @@ final class TourDriver {
     var showHistory = false
     var showSettings = false
     var openFirstSession = false
+    var showStats = false
+    var statsPeriod: StatsPeriod = .week
+    var scrollSettingsToEnd = false
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -29,13 +32,46 @@ enum ScreenshotTour {
         var before: (@MainActor (SessionRecorder, ModelContext) -> Void)?
     }
 
+    /// Phase 4: stats, units and settings. Home and Stats in metric, History in imperial.
     static let defaultSteps: [Step] = [
-        Step(name: "01-home", wait: 6.5),
-        Step(name: "06-settings", wait: 1.5) { _, _ in
-            TourDriver.shared.showSettings = true
+        Step(name: "01-home", wait: 6.5) { _, context in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            seededSessions = seedHistory(in: context)
         },
-        Step(name: "02-recording", wait: 3.0) { recorder, _ in
+        Step(name: "02-stats-week", wait: 2.0) { _, _ in
+            TourDriver.shared.showStats = true
+        },
+        Step(name: "03-stats-month", wait: 1.5) { _, _ in
+            TourDriver.shared.statsPeriod = .month
+        },
+        Step(name: "04-settings", wait: 2.5) { _, _ in
+            TourDriver.shared.showStats = false
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                TourDriver.shared.showSettings = true
+            }
+        },
+        Step(name: "05-settings-end", wait: 1.5) { _, _ in
+            TourDriver.shared.scrollSettingsToEnd = true
+        },
+        Step(name: "06-history-imperial", wait: 2.5) { _, _ in
             TourDriver.shared.showSettings = false
+            UserDefaults.standard.set(UnitSystem.imperial.rawValue, forKey: UnitSystem.storageKey)
+            Task {
+                try? await Task.sleep(for: .seconds(0.8))
+                TourDriver.shared.showHistory = true
+            }
+        },
+        Step(name: "07-detail-imperial", wait: 3.0) { _, _ in
+            TourDriver.shared.openFirstSession = true
+        },
+    ]
+
+    /// Phases 1 to 3: recording, summary and history.
+    static let recordingSteps: [Step] = [
+        Step(name: "01-home", wait: 6.5),
+        Step(name: "02-recording", wait: 3.0) { recorder, _ in
             TourDriver.shared.showActiveSession = true
             Task {
                 try? await Task.sleep(for: .seconds(0.8))
@@ -58,6 +94,9 @@ enum ScreenshotTour {
             TourDriver.shared.openFirstSession = true
         },
     ]
+
+    /// The units setting before the tour, put back at the end.
+    static var savedUnits: String?
 
     /// Sample sessions added for the history screenshots, removed again at the end.
     static var seededSessions: [Session] = []
@@ -107,6 +146,11 @@ enum ScreenshotTour {
             TourDriver.shared.showActiveSession = false
             TourDriver.shared.showHistory = false
             TourDriver.shared.openFirstSession = false
+            TourDriver.shared.showStats = false
+            TourDriver.shared.showSettings = false
+            TourDriver.shared.statsPeriod = .week
+            TourDriver.shared.scrollSettingsToEnd = false
+            UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []
             try? context.save()

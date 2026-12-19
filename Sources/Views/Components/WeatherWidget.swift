@@ -4,6 +4,7 @@ struct WeatherWidget: View {
     let temperature: Measurement<UnitTemperature>?
     let symbolName: String
     let isFetching: Bool
+    @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
         HStack(spacing: 6) {
@@ -11,7 +12,7 @@ struct WeatherWidget: View {
                 .symbolRenderingMode(.multicolor)
                 .font(.callout)
             if let temp = temperature {
-                Text(temp.localizedString)
+                Text(temp.formatted(units))
                     .font(.system(.callout, design: .rounded).bold())
                     .foregroundStyle(.primary)
             } else if isFetching {

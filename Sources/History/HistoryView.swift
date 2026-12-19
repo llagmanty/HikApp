@@ -84,6 +84,7 @@ struct HistoryView: View {
 
 struct HistoryRow: View {
     let session: Session
+    @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
     var body: some View {
         HStack(spacing: 14) {
@@ -101,7 +102,7 @@ struct HistoryRow: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 4) {
-                Text(session.distance.formattedDistance)
+                Text(session.distance.formattedDistance(units))
                     .font(.headline.monospacedDigit())
                 Text(session.movingTime.formattedDuration)
                     .font(.caption.monospacedDigit())
