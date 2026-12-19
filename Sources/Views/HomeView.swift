@@ -38,6 +38,7 @@ struct HomeView: View {
             .allowsHitTesting(false)
 
             bottomSection
+                .overMap(mapStyle)
         }
         .overlay(alignment: .top) {
             WeatherWidget(
@@ -48,6 +49,7 @@ struct HomeView: View {
                 windSpeed: weatherManager.windSpeed,
                 windDirection: weatherManager.windDirection
             )
+            .overMap(mapStyle)
             .padding(.top, 8)
             .padding(.horizontal, 72)
             .opacity(weatherEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) ? 1 : 0)
@@ -95,6 +97,7 @@ struct HomeView: View {
                 RailButton(title: "Stats", systemImage: "chart.bar") { showingStats = true }
                 RailButton(title: "Settings", systemImage: "gearshape") { showingSettings = true }
             }
+            .overMap(mapStyle)
             .padding(.leading, 16)
             .padding(.top, 4)
         }
@@ -157,7 +160,7 @@ struct HomeView: View {
             startButton
         }
         .padding(18)
-        .surface(Palette.panel, radius: 28)
+        .glassSurface(radius: 26)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
     }

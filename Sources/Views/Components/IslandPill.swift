@@ -37,15 +37,10 @@ struct IslandPill: View {
             .padding(.horizontal, expanded ? 22 : 18)
             .padding(.vertical, expanded ? 20 : 0)
             .frame(minWidth: 210, maxWidth: expanded ? .infinity : nil, minHeight: 52)
-            .background(Color(UIColor(hex: 0x0B1514)), in: RoundedRectangle(cornerRadius: expanded ? 30 : 26, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: expanded ? 30 : 26, style: .continuous)
-                    .strokeBorder(.white.opacity(0.08), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
-            .environment(\.colorScheme, .dark)
+            // Same see-through surface as the recording panel at the bottom.
+            .glassSurface(radius: 26)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .onTapGesture { toggle() }
         .task(id: expanded) {
             // Fold back on its own after a few seconds.
@@ -80,7 +75,7 @@ struct IslandPill: View {
                 .font(.system(size: 19, weight: .medium).monospacedDigit())
                 .foregroundStyle(Palette.primary)
             Rectangle()
-                .fill(.white.opacity(0.14))
+                .fill(Palette.hairline)
                 .frame(width: 1, height: 18)
             MetricText(recorder.distance.formattedDistance(units), size: 17)
         }
@@ -123,7 +118,7 @@ struct IslandPill: View {
                 }
             }
 
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+            Rectangle().fill(Palette.hairline).frame(height: 1)
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 16) {
                 GridRow {

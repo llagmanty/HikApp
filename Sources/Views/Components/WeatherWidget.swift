@@ -27,7 +27,7 @@ struct WeatherWidget: View {
         .foregroundStyle(Palette.primary)
         .padding(.horizontal, 14)
         .frame(height: 36)
-        .surface(Palette.panel, radius: 18)
+        .glassSurface(radius: 18)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Weather")
         .accessibilityValue(sentence)

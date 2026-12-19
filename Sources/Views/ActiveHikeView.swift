@@ -45,10 +45,12 @@ struct ActiveHikeView: View {
                 Spacer()
                 controlPanel
             }
+            .overMap(mapStyle)
         }
         .overlay(alignment: .bottomTrailing) {
             if !isFollowing {
                 RailButton(title: "Re-centre", systemImage: "location.fill") { isFollowing = true }
+                    .overMap(mapStyle)
                     .padding(.trailing, 16)
                     .padding(.bottom, 186)
                     .transition(.opacity)
@@ -144,18 +146,7 @@ struct ActiveHikeView: View {
             )
         }
         .padding(16)
-        .background {
-            // See-through: the map shows through a blur, tinted with the palette.
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .opacity(0.7)
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(Palette.glassTint)
-        }
-        .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
+        .glassSurface(radius: 26)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
     }

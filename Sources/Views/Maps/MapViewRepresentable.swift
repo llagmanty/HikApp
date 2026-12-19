@@ -86,6 +86,19 @@ nonisolated enum MapStyleSetting: String, CaseIterable, Identifiable, Sendable {
     func darkBackdrop(dark: Bool) -> Bool { self == .satellite || dark }
 }
 
+extension View {
+    /// Controls floating over the map follow the map's backdrop, not the phone's appearance:
+    /// over satellite imagery (always dark) they use the dark palette, so text stays readable
+    /// through the see-through surfaces. Over the standard map they follow light or dark mode.
+    @ViewBuilder func overMap(_ style: MapStyleSetting) -> some View {
+        if style == .satellite {
+            environment(\.colorScheme, .dark)
+        } else {
+            self
+        }
+    }
+}
+
 /// Map look shared by every map in the app.
 /// Satellite (default): 3D terrain imagery with a dark green wash, stronger in dark mode (Tesar).
 /// Standard: the muted map, in the app's light or dark mode.

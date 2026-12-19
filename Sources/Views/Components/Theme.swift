@@ -96,6 +96,22 @@ extension View {
         background { TopoBackground(opacity: opacity) }
     }
 
+    /// The see-through surface for everything floating over a map (recording panel, island, rail
+    /// buttons, weather pill): a light blur, a faint palette tint and a hairline edge.
+    func glassSurface(radius: CGFloat) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .opacity(0.7)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Palette.glassTint)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(Palette.hairline, lineWidth: 1)
+        )
+    }
+
     /// A card or panel surface with a hairline edge.
     func surface(_ fill: Color = Palette.card, radius: CGFloat = 18) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -310,7 +326,7 @@ struct RailButton: View {
                 .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(Palette.primary)
                 .frame(width: 44, height: 44)
-                .surface(Palette.panel, radius: 12)
+                .glassSurface(radius: 12)
         }
         .accessibilityLabel(title)
     }
