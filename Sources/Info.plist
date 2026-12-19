@@ -26,7 +26,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>HikApp uses your location while you record a hike or walk, also when the screen is locked, to draw your route and measure distance. Your route stays on your iPhone.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>HikApp reads heart rate and active calories during a hike or walk to show them in your summary. This data stays on your iPhone.</string>
+	<string>HikApp reads your heart rate and active calories during a hike or walk to show them while you move and in your summary.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>HikApp saves each hike or walk you save to Apple Health as a workout with its route, distance and calories.</string>
 
 	<key>UIBackgroundModes</key>
 	<array>

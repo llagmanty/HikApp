@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var unfinished: SessionCheckpoint?
     @State private var recoveredSession: HikingSession?
     @State private var showingHistory = false
+    @State private var showingSettings = false
     @Environment(\.modelContext) private var context
 
     var body: some View {
@@ -47,23 +48,24 @@ struct HomeView: View {
         }
         .fullScreenCover(item: $recoveredSession) { session in
             SummaryView(session: session) { kind in
-                context.insert(Session(summary: session, kind: kind))
-                try? context.save()
+                SessionArchive.save(session, kind: kind, context: context, health: healthKitManager)
             } onDiscard: {}
         }
         .sheet(isPresented: $showingHistory) {
             HistoryView()
                 .modelContext(context)
         }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
+                .environmentObject(healthKitManager)
+        }
         .overlay(alignment: .topLeading) {
-            Button("History", systemImage: "clock.arrow.circlepath") {
-                showingHistory = true
+            GlassEffectContainer {
+                HStack(spacing: 12) {
+                    circleButton("History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
+                    circleButton("Settings", systemImage: "gearshape") { showingSettings = true }
+                }
             }
-            .labelStyle(.iconOnly)
-            .font(.title3)
-            .frame(width: 48, height: 48)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
             .padding(.leading, 20)
             .padding(.top, 56)
         }
@@ -85,6 +87,9 @@ struct HomeView: View {
         .onChange(of: TourDriver.shared.showHistory) { _, show in
             showingHistory = show
         }
+        .onChange(of: TourDriver.shared.showSettings) { _, show in
+            showingSettings = show
+        }
         #endif
         .task {
             locationManager.refreshLocation()
@@ -104,6 +109,15 @@ struct HomeView: View {
         } message: { checkpoint in
             Text("A session started \(checkpoint.startDate.formatted(date: .abbreviated, time: .shortened)) was interrupted. Finish it to see the summary up to \(checkpoint.savedAt.formatted(date: .omitted, time: .shortened)), or discard it.")
         }
+    }
+
+    private func circleButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: systemImage, action: action)
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(width: 48, height: 48)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
     }
 
     // MARK: - Bottom

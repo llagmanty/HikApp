@@ -32,6 +32,7 @@ A private, no-account tracker for hikes and walks on iPhone and Apple Watch. You
 | Minimum OS | iOS 26 and watchOS 26 (Liquid Glass, SwiftData, HealthKit workout sessions on iPhone). |
 | Release | Free on the App Store, through TestFlight first. |
 | License | MIT (already in the repo). |
+| Health workout (Phase 3) | During a session HikApp reads heart rate and active calories live. The workout (with route, distance and calories) is written to Health only when the user taps **Save** on the summary, using `HKWorkoutBuilder`, so it gets the Hike/Walk type chosen there and **Discard** leaves nothing in Health. Deleting a session in HikApp does not delete the Health workout; the confirmation says so. Settings has an Apple Health switch (on by default; Health still asks for permission). The live `HKWorkoutSession` is used with the Watch in Phase 6. |
 | Crash-safe save (Phase 1) | The session in progress is saved to one file every 30 seconds and when the app leaves the screen. That file uses "protected until first unlock" instead of complete protection, because it must stay writable while the phone is locked in a pocket. It is deleted when the session is finished or discarded. The SwiftData history (Phase 2) keeps complete protection. |
 
 ## Current state (as of commit 5bee881)

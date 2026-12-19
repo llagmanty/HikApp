@@ -159,6 +159,11 @@ struct SessionDetailView: View {
             VStack(spacing: 20) {
                 SessionKindPicker(kind: $session.kind)
                 SummaryContent(session: session.summary)
+                if session.healthWorkoutID != nil {
+                    Label("Saved to Apple Health", systemImage: "heart.text.square.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(.bottom, 24)
         }
@@ -183,7 +188,9 @@ struct SessionDetailView: View {
                 dismiss()
             }
         } message: {
-            Text("It will be removed from this iPhone. This can't be undone.")
+            Text(session.healthWorkoutID == nil
+                 ? "It will be removed from this iPhone. This can't be undone."
+                 : "It will be removed from HikApp on this iPhone. This can't be undone. The workout in Apple Health stays; you can delete it in the Health app.")
         }
     }
 }

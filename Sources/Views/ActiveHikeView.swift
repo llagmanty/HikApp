@@ -61,8 +61,7 @@ struct ActiveHikeView: View {
         }) {
             if let s = completedSession {
                 SummaryView(session: s) { kind in
-                    context.insert(Session(summary: s, kind: kind))
-                    try? context.save()
+                    SessionArchive.save(s, kind: kind, context: context, health: healthKitManager)
                     healthKitManager.reset()
                 } onDiscard: {
                     healthKitManager.reset()
@@ -205,6 +204,7 @@ struct ActiveHikeView: View {
         // The screenshot tour should not stop at the Health permission sheet.
         if TourDriver.shared.showActiveSession { return }
         #endif
+        guard healthKitManager.isEnabled else { return }
         Task {
             let authorized = await healthKitManager.requestAuthorization()
             if authorized {

@@ -45,7 +45,7 @@ struct HistoryView: View {
             ) {
                 Button("Delete All", role: .destructive, action: deleteAll)
             } message: {
-                Text("Every saved hike and walk will be removed from this iPhone. This can't be undone.")
+                Text("Every saved hike and walk will be removed from HikApp on this iPhone. This can't be undone. Workouts already in Apple Health stay there.")
             }
         }
         #if DEBUG && targetEnvironment(simulator)

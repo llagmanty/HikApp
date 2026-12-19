@@ -1,8 +1,14 @@
+import CoreLocation
 import Foundation
 import HealthKit
 
+/// Apple Health: live heart rate and calories during a session, and saving finished sessions
+/// as workouts with their route. Used only when the Health setting is on and the user allowed it.
 @MainActor
 final class HealthKitManager: NSObject, ObservableObject {
+    /// Settings toggle. On by default; HikApp still asks Health for permission before using it.
+    static let enabledKey = "healthEnabled"
+
     private let store = HKHealthStore()
     private var heartRateQuery: HKAnchoredObjectQuery?
     private var energyQuery: HKAnchoredObjectQuery?
@@ -23,14 +29,23 @@ final class HealthKitManager: NSObject, ObservableObject {
         isAvailable = HKHealthStore.isHealthDataAvailable()
     }
 
+    var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+    }
+
     var readTypes: Set<HKObjectType> {
         [heartRateType, activeEnergyType]
     }
 
+    /// Workouts with their route, plus the distance and energy samples linked to each workout.
+    var shareTypes: Set<HKSampleType> {
+        [HKObjectType.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning), activeEnergyType]
+    }
+
     func requestAuthorization() async -> Bool {
-        guard isAvailable else { return false }
+        guard isAvailable, isEnabled else { return false }
         do {
-            try await store.requestAuthorization(toShare: [], read: readTypes)
+            try await store.requestAuthorization(toShare: shareTypes, read: readTypes)
             isAuthorized = true
             return true
         } catch {
@@ -119,6 +134,53 @@ final class HealthKitManager: NSObject, ObservableObject {
     private func addEnergy(_ total: Double) {
         guard total > 0 else { return }
         activeCalories += total
+    }
+
+    // MARK: - Saving workouts
+
+    enum SaveError: Error {
+        case notAllowed
+    }
+
+    /// Saves a finished session as a workout with its route. Returns the workout's identifier.
+    func saveWorkout(_ plan: WorkoutPlan) async throws -> UUID {
+        guard isAvailable, isEnabled, await requestAuthorization(),
+              store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+        else { throw SaveError.notAllowed }
+
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = plan.activityType
+        configuration.locationType = .outdoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        try await builder.beginCollection(at: plan.start)
+
+        var samples: [HKSample] = []
+        let distanceType = HKQuantityType(.distanceWalkingRunning)
+        if plan.distance > 0, store.authorizationStatus(for: distanceType) == .sharingAuthorized {
+            samples.append(HKCumulativeQuantitySample(
+                type: distanceType,
+                quantity: HKQuantity(unit: .meter(), doubleValue: plan.distance),
+                start: plan.start, end: plan.end))
+        }
+        if let energy = plan.activeEnergy, store.authorizationStatus(for: activeEnergyType) == .sharingAuthorized {
+            samples.append(HKCumulativeQuantitySample(
+                type: activeEnergyType,
+                quantity: HKQuantity(unit: .kilocalorie(), doubleValue: energy),
+                start: plan.start, end: plan.end))
+        }
+        if !samples.isEmpty { try await builder.addSamples(samples) }
+        try await builder.addMetadata(plan.metadata)
+        try await builder.endCollection(at: plan.end)
+        guard let workout = try await builder.finishWorkout() else { throw SaveError.notAllowed }
+
+        if !plan.route.isEmpty, store.authorizationStatus(for: HKSeriesType.workoutRoute()) == .sharingAuthorized {
+            let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: .local())
+            for batch in plan.routeBatches() {
+                try await routeBuilder.insertRouteData(batch)
+            }
+            _ = try await routeBuilder.finishRoute(with: workout, metadata: nil)
+        }
+        return workout.uuid
     }
 
     // MARK: - Summary stats

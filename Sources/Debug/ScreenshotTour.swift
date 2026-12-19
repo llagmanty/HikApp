@@ -12,6 +12,7 @@ final class TourDriver {
     var showActiveSession = false
     var finishActiveSession = false
     var showHistory = false
+    var showSettings = false
     var openFirstSession = false
 }
 
@@ -30,7 +31,11 @@ enum ScreenshotTour {
 
     static let defaultSteps: [Step] = [
         Step(name: "01-home", wait: 6.5),
+        Step(name: "06-settings", wait: 1.5) { _, _ in
+            TourDriver.shared.showSettings = true
+        },
         Step(name: "02-recording", wait: 3.0) { recorder, _ in
+            TourDriver.shared.showSettings = false
             TourDriver.shared.showActiveSession = true
             Task {
                 try? await Task.sleep(for: .seconds(0.8))
@@ -74,6 +79,7 @@ enum ScreenshotTour {
             summary.recordedElevationLoss = 58 * sample.scale
             summary.steps = Int(summary.totalDistance / 0.75)
             let session = Session(summary: summary, kind: sample.kind)
+            if index == 0 { session.healthWorkoutID = UUID() }
             context.insert(session)
             return session
         }

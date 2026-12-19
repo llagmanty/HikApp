@@ -39,6 +39,10 @@
 		EE0200000000000000000011 /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0200000000000000000001 /* HistoryStore.swift */; };
 		EE0300000000000000000011 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0300000000000000000001 /* HistoryView.swift */; };
 		EE0400000000000000000011 /* HistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0400000000000000000001 /* HistoryTests.swift */; };
+		FF0100000000000000000011 /* WorkoutPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0100000000000000000001 /* WorkoutPlan.swift */; };
+		FF0200000000000000000011 /* SessionArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0200000000000000000001 /* SessionArchive.swift */; };
+		FF0300000000000000000011 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0300000000000000000001 /* SettingsView.swift */; };
+		FF0400000000000000000011 /* HealthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0400000000000000000001 /* HealthTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +92,10 @@
 		EE0200000000000000000001 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
 		EE0300000000000000000001 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		EE0400000000000000000001 /* HistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTests.swift; sourceTree = "<group>"; };
+		FF0100000000000000000001 /* WorkoutPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutPlan.swift; sourceTree = "<group>"; };
+		FF0200000000000000000001 /* SessionArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionArchive.swift; sourceTree = "<group>"; };
+		FF0300000000000000000001 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		FF0400000000000000000001 /* HealthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +148,7 @@
 				AA0000000000000000000034 /* Views */,
 				DD0000000000000000000002 /* Recording */,
 				EE0000000000000000000002 /* History */,
+				FF0000000000000000000002 /* Health */,
 				CC0000000000000000000002 /* Debug */,
 			);
 			path = Sources;
@@ -180,6 +189,7 @@
 				AA0000000000000000000018 /* SummaryView.swift */,
 				AA0000000000000000000035 /* Maps */,
 				AA0000000000000000000036 /* Components */,
+				FF0000000000000000000003 /* Settings */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -223,8 +233,25 @@
 				EE0100000000000000000001 /* Session.swift */,
 				EE0200000000000000000001 /* HistoryStore.swift */,
 				EE0300000000000000000001 /* HistoryView.swift */,
+				FF0200000000000000000001 /* SessionArchive.swift */,
 			);
 			path = History;
+			sourceTree = "<group>";
+		};
+		FF0000000000000000000002 /* Health */ = {
+			isa = PBXGroup;
+			children = (
+				FF0100000000000000000001 /* WorkoutPlan.swift */,
+			);
+			path = Health;
+			sourceTree = "<group>";
+		};
+		FF0000000000000000000003 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				FF0300000000000000000001 /* SettingsView.swift */,
+			);
+			path = Settings;
 			sourceTree = "<group>";
 		};
 		CC0000000000000000000002 /* Debug */ = {
@@ -242,6 +269,7 @@
 				BB0000000000000000000002 /* HikingSessionTests.swift */,
 				DD0600000000000000000001 /* RecordingTests.swift */,
 				EE0400000000000000000001 /* HistoryTests.swift */,
+				FF0400000000000000000001 /* HealthTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -372,6 +400,9 @@
 				EE0100000000000000000011 /* Session.swift in Sources */,
 				EE0200000000000000000011 /* HistoryStore.swift in Sources */,
 				EE0300000000000000000011 /* HistoryView.swift in Sources */,
+				FF0100000000000000000011 /* WorkoutPlan.swift in Sources */,
+				FF0200000000000000000011 /* SessionArchive.swift in Sources */,
+				FF0300000000000000000011 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -383,6 +414,7 @@
 				BB0000000000000000000012 /* HikingSessionTests.swift in Sources */,
 				DD0600000000000000000011 /* RecordingTests.swift in Sources */,
 				EE0400000000000000000011 /* HistoryTests.swift in Sources */,
+				FF0400000000000000000011 /* HealthTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
