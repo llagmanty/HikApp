@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Query private var sessions: [Session]
 
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
+    @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
     @AppStorage(HealthKitManager.enabledKey) private var healthEnabled = true
     @AppStorage(WeatherManager.enabledKey) private var weatherEnabled = true
     @State private var showDeleteAllConfirm = false
@@ -21,6 +22,7 @@ struct SettingsView: View {
                 Form {
                     Group {
                         unitsSection
+                        mapSection
                         healthSection
                         weatherSection
                         privacySection
@@ -81,6 +83,20 @@ struct SettingsView: View {
             Text("Units")
         } footer: {
             Text("Automatic follows your iPhone's region.")
+        }
+    }
+
+    private var mapSection: some View {
+        Section {
+            Picker(selection: $mapStyle) {
+                ForEach(MapStyleSetting.allCases) { Text($0.title).tag($0) }
+            } label: {
+                Label("Map", systemImage: "map")
+            }
+        } header: {
+            Text("Map")
+        } footer: {
+            Text("Satellite shows 3D terrain from Apple Maps imagery. Standard shows the plain map.")
         }
     }
 

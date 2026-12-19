@@ -8,6 +8,7 @@ struct RouteMapView: UIViewRepresentable {
     /// Drawn as separate lines, so pauses leave a gap. Defaults to one line through `coordinates`.
     var segments: [[CLLocationCoordinate2D]]? = nil
     var units: UnitSystem = .automatic
+    var style: MapStyleSetting = .satellite
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -29,14 +30,14 @@ struct RouteMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         let dark = context.environment.colorScheme == .dark
-        let key = "\(dark)-\(units.rawValue)-\(coordinates.count)"
+        let key = "\(dark)-\(units.rawValue)-\(style.rawValue)-\(coordinates.count)"
         guard context.coordinator.drawnKey != key else { return }
         context.coordinator.drawnKey = key
-        context.coordinator.dark = dark
-        MapLook.apply(to: map, dark: dark)
+        context.coordinator.backdropDark = style.darkBackdrop(dark: dark)
+        MapLook.apply(to: map, dark: dark, style: style)
         guard !coordinates.isEmpty else { return }
 
-        MapLook.draw(segments ?? [coordinates], on: map, dark: dark, units: units, finished: true)
+        MapLook.draw(segments ?? [coordinates], on: map, dark: dark, style: style, units: units, finished: true)
         if coordinates.count > 1 {
             let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
             context.coordinator.frame(polyline.boundingMapRect, in: map)
@@ -49,7 +50,7 @@ struct RouteMapView: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var drawnKey: String?
-        var dark = false
+        var backdropDark = true
 
         /// Fits the route and tilts the camera. A map that has not been laid out yet (for example
         /// in a screen that is just being presented) has no size, so it waits for one.
@@ -75,7 +76,7 @@ struct RouteMapView: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            MapLook.renderer(for: overlay, dark: dark)
+            MapLook.renderer(for: overlay, dark: backdropDark)
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -90,9 +91,10 @@ struct RouteMapCard: View {
     var segments: [[CLLocationCoordinate2D]]?
     var units: UnitSystem
     var height: CGFloat = 300
+    @AppStorage(MapStyleSetting.storageKey) private var style: MapStyleSetting = .satellite
 
     var body: some View {
-        RouteMapView(coordinates: coordinates, segments: segments, units: units)
+        RouteMapView(coordinates: coordinates, segments: segments, units: units, style: style)
             .frame(height: height)
             .overlay(alignment: .topLeading) {
                 if let start = coordinates.first {

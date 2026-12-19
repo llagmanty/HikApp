@@ -16,6 +16,7 @@ struct ActiveHikeView: View {
     @State private var pauseToggles = 0
     @State private var finishCount = 0
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
+    @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -23,7 +24,8 @@ struct ActiveHikeView: View {
                 points: recorder.points,
                 currentLocation: recorder.currentLocation,
                 isFollowing: $isFollowing,
-                units: units
+                units: units,
+                style: mapStyle
             )
             .ignoresSafeArea()
 

@@ -17,11 +17,12 @@ struct HomeView: View {
     @Query(sort: \Session.startDate, order: .reverse) private var sessions: [Session]
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
     @AppStorage(WeatherManager.enabledKey) private var weatherEnabled = true
+    @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
 
     var body: some View {
         ZStack(alignment: .bottom) {
             // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
-            HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate)
+            HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle)
                 .ignoresSafeArea()
             LinearGradient(
                 stops: [

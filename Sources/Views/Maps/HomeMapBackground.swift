@@ -6,6 +6,7 @@ import CoreLocation
 /// tilted over the user's location.
 struct HomeMapBackground: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D?
+    var style: MapStyleSetting = .satellite
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -18,10 +19,11 @@ struct HomeMapBackground: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         let dark = context.environment.colorScheme == .dark
-        if context.coordinator.appliedDark != dark {
+        if context.coordinator.appliedDark != dark || context.coordinator.appliedStyle != style {
             context.coordinator.appliedDark = dark
-            MapLook.apply(to: map, dark: dark)
-            MapLook.draw([], on: map, dark: dark, units: .automatic, finished: false)
+            context.coordinator.appliedStyle = style
+            MapLook.apply(to: map, dark: dark, style: style)
+            MapLook.draw([], on: map, dark: dark, style: style, units: .automatic, finished: false)
         }
         guard let coord = coordinate else { return }
         map.setCamera(camera(for: coord), animated: true)
@@ -31,9 +33,10 @@ struct HomeMapBackground: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var appliedDark: Bool?
+        var appliedStyle: MapStyleSetting?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            MapLook.renderer(for: overlay, dark: appliedDark ?? false)
+            MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
     }
 

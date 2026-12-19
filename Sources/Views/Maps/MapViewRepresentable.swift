@@ -64,36 +64,64 @@ final class TagAnnotationView: MKAnnotationView {
     }
 }
 
+/// Which map the app shows. Satellite (3D terrain) is the default; Standard is the muted map.
+nonisolated enum MapStyleSetting: String, CaseIterable, Identifiable, Sendable {
+    case satellite, standard
+
+    static let storageKey = "mapStyle"
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .satellite: "Satellite"
+        case .standard: "Standard"
+        }
+    }
+
+    static var current: MapStyleSetting {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(MapStyleSetting.init(rawValue:)) ?? .satellite
+    }
+
+    /// Whether the route is drawn for a dark backdrop: satellite imagery, or the map in dark mode.
+    func darkBackdrop(dark: Bool) -> Bool { self == .satellite || dark }
+}
+
 /// Map look shared by every map in the app.
-/// Dark mode: satellite imagery with a dark green wash (Tesar). Light mode: the muted standard map (Sage Porcelain).
+/// Satellite (default): 3D terrain imagery with a dark green wash, stronger in dark mode (Tesar).
+/// Standard: the muted map, in the app's light or dark mode.
 /// No places of interest. The route is a pale line with a soft glow, with mono tags for start, finish and each km or mile.
 enum MapLook {
-    static func apply(to map: MKMapView, dark: Bool) {
-        if dark {
+    static func apply(to map: MKMapView, dark: Bool, style: MapStyleSetting) {
+        switch style {
+        case .satellite:
             let configuration = MKHybridMapConfiguration(elevationStyle: .realistic)
             configuration.pointOfInterestFilter = .excludingAll
             map.preferredConfiguration = configuration
-        } else {
+            // Light labels read best on imagery in either mode.
+            map.overrideUserInterfaceStyle = .dark
+        case .standard:
             let configuration = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
             configuration.pointOfInterestFilter = .excludingAll
             map.preferredConfiguration = configuration
+            map.overrideUserInterfaceStyle = dark ? .dark : .light
         }
-        map.overrideUserInterfaceStyle = dark ? .dark : .light
         map.showsCompass = false
         map.showsScale = false
     }
 
     /// Removes the route drawing and draws it again: wash (dark mode), lines, and tags.
-    static func draw(_ segments: [[CLLocationCoordinate2D]], on map: MKMapView, dark: Bool, units: UnitSystem, finished: Bool) {
+    static func draw(_ segments: [[CLLocationCoordinate2D]], on map: MKMapView, dark: Bool, style: MapStyleSetting, units: UnitSystem, finished: Bool) {
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { $0 is TagAnnotation })
-        if dark {
+        if style == .satellite {
             let world = MKMapRect.world
             var corners = [
                 MKMapPoint(x: world.minX, y: world.minY), MKMapPoint(x: world.maxX, y: world.minY),
                 MKMapPoint(x: world.maxX, y: world.maxY), MKMapPoint(x: world.minX, y: world.maxY),
             ]
-            map.addOverlay(ImageryDimmer(points: &corners, count: 4), level: .aboveRoads)
+            let dimmer = ImageryDimmer(points: &corners, count: 4)
+            dimmer.title = dark ? "dark" : "light"
+            map.addOverlay(dimmer, level: .aboveRoads)
         }
         for line in segments where line.count > 1 {
             map.addOverlay(RouteGlow(coordinates: line, count: line.count), level: .aboveRoads)
@@ -113,12 +141,14 @@ enum MapLook {
         map.addAnnotations(tags)
     }
 
-    /// `dark` is passed in, not read from the map: right after a style change the map's traits can still be the old ones.
+    /// `dark` means a dark backdrop (satellite, or the map in dark mode). It is passed in, not read from the map:
+    /// right after a style change the map's traits can still be the old ones.
     static func renderer(for overlay: MKOverlay, dark: Bool) -> MKOverlayRenderer {
         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         if let dimmer = overlay as? ImageryDimmer {
             let renderer = MKPolygonRenderer(polygon: dimmer)
-            renderer.fillColor = UIColor(hex: 0x0B1514, alpha: 0.5)
+            // A strong wash in dark mode; a light one in light mode, so the imagery keeps its colour.
+            renderer.fillColor = UIColor(hex: 0x0B1514, alpha: dimmer.title == "dark" ? 0.5 : 0.22)
             return renderer
         }
         guard let polyline = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
@@ -152,6 +182,7 @@ struct MapViewRepresentable: UIViewRepresentable {
     let currentLocation: CLLocation?
     @Binding var isFollowing: Bool
     var units: UnitSystem = .automatic
+    var style: MapStyleSetting = .satellite
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -177,10 +208,11 @@ struct MapViewRepresentable: UIViewRepresentable {
         coordinator.parent = self
         let dark = context.environment.colorScheme == .dark
 
-        if coordinator.appliedDark != dark || coordinator.appliedUnits != units {
+        if coordinator.appliedDark != dark || coordinator.appliedUnits != units || coordinator.appliedStyle != style {
             coordinator.appliedDark = dark
             coordinator.appliedUnits = units
-            MapLook.apply(to: map, dark: dark)
+            coordinator.appliedStyle = style
+            MapLook.apply(to: map, dark: dark, style: style)
             coordinator.drawnPointCount = -1
         }
 
@@ -200,7 +232,7 @@ struct MapViewRepresentable: UIViewRepresentable {
         let segments = Dictionary(grouping: points, by: \.segment)
             .sorted { $0.key < $1.key }
             .map { $0.value.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } }
-        MapLook.draw(segments, on: map, dark: dark, units: units, finished: false)
+        MapLook.draw(segments, on: map, dark: dark, style: style, units: units, finished: false)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -209,6 +241,7 @@ struct MapViewRepresentable: UIViewRepresentable {
         var parent: MapViewRepresentable
         var appliedDark: Bool?
         var appliedUnits: UnitSystem?
+        var appliedStyle: MapStyleSetting?
         private var centeredOnce = false
         var drawnPointCount = -1
 
@@ -240,7 +273,7 @@ struct MapViewRepresentable: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            MapLook.renderer(for: overlay, dark: appliedDark ?? false)
+            MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
