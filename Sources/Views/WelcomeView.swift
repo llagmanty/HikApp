@@ -274,17 +274,11 @@ private struct WalkingHiker: View {
             let space = HikerPose.symbolSize
             let unit = size.height / space.height
             // Centre the symbol across the canvas.
-            // One layer, so the gap cuts only the hiker.
-            context.drawLayer { context in
             context.translateBy(x: (size.width - space.width * unit) / 2, y: 0)
             context.scaleBy(x: unit, y: unit)
             let lime = Palette.lime
 
-            var image = context.resolve(Image(uiImage: upperBody))
-            image.shading = .color(lime)
-            context.draw(image, in: CGRect(x: 0, y: pose.bob, width: space.width, height: space.height))
-
-            func leg(_ points: [CGPoint]) -> Path {
+            func line(_ points: [CGPoint]) -> Path {
                 var path = Path()
                 path.addLines(points)
                 return path
@@ -292,13 +286,18 @@ private struct WalkingHiker: View {
             func style(_ width: CGFloat) -> StrokeStyle {
                 StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
             }
-            context.stroke(leg(pose.farLeg), with: .color(lime), style: style(HikerPose.legWidth))
-            // The near leg is set apart by a thin gap, as in the symbol.
-            context.blendMode = .destinationOut
-            context.stroke(leg(pose.nearLeg), with: .color(.black), style: style(HikerPose.legWidth + 2 * HikerPose.gap))
-            context.blendMode = .normal
-            context.stroke(leg(pose.nearLeg), with: .color(lime), style: style(HikerPose.legWidth))
-            }
+            let nearLeg = line(pose.nearLeg)
+
+            // Body and far leg, leaving a thin gap around the near leg as in the symbol.
+            // (A clip, not a blend mode, so nothing is drawn off screen.)
+            var behind = context
+            behind.clip(to: nearLeg.strokedPath(style(HikerPose.legWidth + 2 * HikerPose.gap)), options: .inverse)
+            var image = behind.resolve(Image(uiImage: upperBody))
+            image.shading = .color(lime)
+            behind.draw(image, in: CGRect(x: 0, y: pose.bob, width: space.width, height: space.height))
+            behind.stroke(line(pose.farLeg), with: .color(lime), style: style(HikerPose.legWidth))
+
+            context.stroke(nearLeg, with: .color(lime), style: style(HikerPose.legWidth))
         }
         .shadow(color: Palette.lime.opacity(0.6), radius: 5)
     }
