@@ -24,6 +24,7 @@ final class TourDriver {
     var finishHint: String?
     /// Shows sample weather (the simulator can't reach WeatherKit).
     var sampleWeather = false
+    var scrollStatsToEnd = false
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -130,6 +131,29 @@ enum ScreenshotTour {
         },
     ]
 
+    /// Stats, week and month, top and bottom of each.
+    static let statsSteps: [Step] = [
+        Step(name: "01-week", wait: 6.5) { _, context in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            seededSessions = seedHistory(in: context)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                TourDriver.shared.showStats = true
+            }
+        },
+        Step(name: "02-week-lower", wait: 1.2) { _, _ in
+            TourDriver.shared.scrollStatsToEnd = true
+        },
+        Step(name: "03-month", wait: 1.5) { _, _ in
+            TourDriver.shared.scrollStatsToEnd = false
+            TourDriver.shared.statsPeriod = .month
+        },
+        Step(name: "04-month-lower", wait: 1.2) { _, _ in
+            TourDriver.shared.scrollStatsToEnd = true
+        },
+    ]
+
     /// The units setting before the tour, put back at the end.
     static var savedUnits: String?
 
@@ -165,7 +189,7 @@ enum ScreenshotTour {
         try? FileManager.default.removeItem(at: flag)
         let folderName = request.trimmingCharacters(in: .whitespacesAndNewlines)
         // A folder name starting with "active" runs the active-session states.
-        let chosen = folderName.hasPrefix("active") ? activeSteps : steps
+        let chosen = folderName.hasPrefix("active") ? activeSteps : folderName.hasPrefix("stats") ? statsSteps : steps
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
@@ -192,6 +216,7 @@ enum ScreenshotTour {
             TourDriver.shared.holdRing = 0
             TourDriver.shared.finishHint = nil
             TourDriver.shared.finishActiveSession = false
+            TourDriver.shared.scrollStatsToEnd = false
             UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []
