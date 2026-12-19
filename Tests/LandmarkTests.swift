@@ -51,3 +51,29 @@ struct LandmarkTests {
         #expect(Set(Landmark.all.map(\.name)).count == Landmark.all.count)
     }
 }
+
+@Suite("Start screen hiker")
+struct HikerPoseTests {
+    @Test func strideRepeats() {
+        let start = HikerPose(phase: 0.3)
+        let next = HikerPose(phase: 0.3 + 2 * .pi)
+        for (a, b) in zip(start.nearLeg + start.farLeg + start.arm, next.nearLeg + next.farLeg + next.arm) {
+            #expect(abs(a.x - b.x) < 0.001 && abs(a.y - b.y) < 0.001)
+        }
+    }
+
+    @Test func legsMoveAndStayInTheBox() {
+        var nearFeet: [CGFloat] = []
+        for step in 0..<24 {
+            let pose = HikerPose(phase: Double(step) / 24 * 2 * .pi)
+            for point in pose.nearLeg + pose.farLeg + pose.arm + pose.pole {
+                #expect((0...HikerPose.size).contains(point.x) && (0...HikerPose.size).contains(point.y))
+            }
+            // Feet below the hip.
+            #expect(pose.nearLeg[2].y > pose.hip.y && pose.farLeg[2].y > pose.hip.y)
+            nearFeet.append(pose.nearLeg[2].x)
+        }
+        // The near foot travels back and forth by several units over a stride.
+        #expect((nearFeet.max() ?? 0) - (nearFeet.min() ?? 0) > 6)
+    }
+}

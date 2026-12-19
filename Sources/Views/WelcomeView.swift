@@ -217,56 +217,111 @@ struct WelcomeView: View {
     }
 }
 
-/// The app's hiker in a round glass badge, walking: a small bob and sway with each step while the
-/// ground slides back under the boots. With Reduce Motion the hiker stands still.
+/// The hiker in a round glass badge, walking: legs swing and bend at the knee, the pole arm swings,
+/// and the body rises and dips with each step. With Reduce Motion the hiker holds a mid-stride pose.
 private struct WalkingBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Steps per second, an easy hiking pace.
-    private let cadence = 1.8
+    /// One full stride (two steps) every 1.1 seconds, an easy hiking pace.
+    private let strideDuration = 1.1
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
-            let step = reduceMotion ? 0 : time * cadence
-            // Up at mid-stride, down as each foot lands.
-            let lift = abs(sin(step * .pi))
-            ZStack {
-                Ground(offset: reduceMotion ? 0 : time * 16)
-                Image(systemName: "figure.hiking")
-                    .font(.system(size: 32, weight: .light))
-                    .foregroundStyle(Palette.lime)
-                    .shadow(color: Palette.lime.opacity(0.6), radius: 10)
-                    .rotationEffect(.degrees(sin(step * .pi) * 4), anchor: .bottom)
-                    .offset(y: -4 - lift * 3)
-            }
-            .frame(width: 80, height: 80)
-            .clipShape(Circle())
+            let phase = reduceMotion ? 0.7 : time / strideDuration * 2 * .pi
+            WalkingHiker(pose: HikerPose(phase: phase))
+                .frame(width: 46, height: 46)
+                .offset(x: -1, y: -1)
         }
+        .frame(width: 80, height: 80)
         .glassSurface(radius: 40)
         .overlay(Circle().strokeBorder(Palette.lime.opacity(0.35), lineWidth: 1).padding(5))
         .accessibilityHidden(true)
     }
+}
 
-    /// A dashed path that slides to the left, fading out at the badge's edges.
-    private struct Ground: View {
-        let offset: Double
+/// Draws a `HikerPose` in lime with a soft glow; the far leg is dimmer, for depth.
+private struct WalkingHiker: View {
+    let pose: HikerPose
 
-        var body: some View {
-            Canvas { context, size in
-                let y = size.height * 0.71
-                var line = Path()
-                line.move(to: CGPoint(x: 0, y: y))
-                line.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(line, with: .color(Palette.lime.opacity(0.55)),
-                               style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 6],
-                                                  dashPhase: offset.truncatingRemainder(dividingBy: 11)))
+    var body: some View {
+        Canvas { context, size in
+            let unit = size.width / HikerPose.size
+            // One glow around the whole figure, drawn as a single layer.
+            context.addFilter(.shadow(color: Palette.lime.opacity(0.55), radius: 6))
+            context.drawLayer { context in
+            context.scaleBy(x: unit, y: unit)
+            let lime = Palette.lime
+            func limb(_ points: [CGPoint], width: CGFloat, color: Color) {
+                var path = Path()
+                path.addLines(points)
+                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
-            .mask(LinearGradient(stops: [
-                .init(color: .clear, location: 0.12), .init(color: .black, location: 0.35),
-                .init(color: .black, location: 0.65), .init(color: .clear, location: 0.88),
-            ], startPoint: .leading, endPoint: .trailing))
+            limb(pose.farLeg, width: 3.5, color: lime.opacity(0.45))
+            context.fill(Path(roundedRect: pose.backpack, cornerRadius: 2.6), with: .color(lime))
+            limb([pose.shoulder, pose.hip], width: 4.8, color: lime)
+            limb(pose.nearLeg, width: 3.6, color: lime)
+            limb(pose.pole, width: 1.7, color: lime)
+            limb(pose.arm, width: 2.9, color: lime)
+            let head = pose.head
+            context.fill(Path(ellipseIn: CGRect(x: head.x - 3.4, y: head.y - 3.4, width: 6.8, height: 6.8)), with: .color(lime))
+            }
         }
+    }
+}
+
+/// A hiker's body at one moment of the walk cycle, in a 44 × 44 box (y down).
+/// `phase` runs through 2π per stride; the far leg is half a stride behind the near one.
+nonisolated struct HikerPose: Equatable {
+    static let size: CGFloat = 44
+    private static let thigh: CGFloat = 8.6
+    private static let shin: CGFloat = 8.4
+
+    let head: CGPoint
+    let shoulder: CGPoint
+    let hip: CGPoint
+    let backpack: CGRect
+    let nearLeg: [CGPoint]
+    let farLeg: [CGPoint]
+    /// Shoulder, elbow, hand, on the near side.
+    let arm: [CGPoint]
+    /// From just above the hand down to the tip.
+    let pole: [CGPoint]
+
+    init(phase: Double) {
+        // Lowest when the legs are spread, highest as they pass each other.
+        let bob = 1.4 * abs(sin(phase))
+        hip = CGPoint(x: 19, y: 22.5 + bob)
+        shoulder = CGPoint(x: 21, y: 12 + bob)
+        head = CGPoint(x: 22.6, y: 6.6 + bob)
+        backpack = CGRect(x: 12.2, y: 11.6 + bob, width: 5.4, height: 9.4)
+        nearLeg = Self.leg(phase: phase, hip: hip)
+        farLeg = Self.leg(phase: phase + .pi, hip: hip)
+        (arm, pole) = Self.poleArm(phase: phase + .pi, shoulder: shoulder)
+    }
+
+    /// Hip, knee, ankle, toe. The thigh swings ±26°; the knee bends while the leg swings forward.
+    private static func leg(phase: Double, hip: CGPoint) -> [CGPoint] {
+        let thighAngle = 26 * sin(phase) * .pi / 180
+        let bend = (55 * pow(max(0, cos(phase)), 1.4) + 6) * .pi / 180
+        let knee = CGPoint(x: hip.x + thigh * sin(thighAngle), y: hip.y + thigh * cos(thighAngle))
+        let shinAngle = thighAngle - bend
+        let ankle = CGPoint(x: knee.x + shin * sin(shinAngle), y: knee.y + shin * cos(shinAngle))
+        let toe = CGPoint(x: ankle.x + 2.6 * cos(shinAngle * 0.3), y: ankle.y - 0.2)
+        return [hip, knee, ankle, toe]
+    }
+
+    /// The arm swings opposite the near leg and carries the trekking pole.
+    private static func poleArm(phase: Double, shoulder: CGPoint) -> ([CGPoint], [CGPoint]) {
+        let upper = (18 + 22 * sin(phase)) * .pi / 180
+        let elbow = CGPoint(x: shoulder.x + 5.6 * sin(upper * 0.6), y: shoulder.y + 5.6 * cos(upper * 0.6))
+        let lower = upper + 55 * .pi / 180
+        let hand = CGPoint(x: elbow.x + 5 * sin(lower), y: elbow.y + 5 * cos(lower))
+        let tilt = (8 + 14 * sin(phase)) * .pi / 180
+        let length = min(20, (39.5 - hand.y) / cos(tilt))
+        let top = CGPoint(x: hand.x - 0.6, y: hand.y - 3.2)
+        let tip = CGPoint(x: hand.x + length * sin(tilt), y: hand.y + length * cos(tilt))
+        return ([shoulder, elbow, hand], [top, tip])
     }
 }
 
