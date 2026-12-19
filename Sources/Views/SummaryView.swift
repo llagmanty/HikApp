@@ -1,53 +1,25 @@
+import SwiftData
 import SwiftUI
 import MapKit
 
-struct SummaryView: View {
+/// Route map and stats, shared by the review screen after a session and the history detail screen.
+struct SummaryContent: View {
     let session: HikingSession
-    let onDelete: () -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var showDeleteConfirm = false
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    routeMap
-                    statsGrid
-                    privacyFooter
-                }
-                .padding(.bottom, 40)
-            }
-            .navigationTitle("Hike Summary")
-            .navigationBarTitleDisplayMode(.large)
-            .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        }
-        .confirmationDialog(
-            "Delete this hike session?",
-            isPresented: $showDeleteConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Delete & Finish", role: .destructive) {
-                onDelete()
-                dismiss()
-            }
-            Button("Keep reviewing", role: .cancel) {}
-        } message: {
-            Text("All route data will be permanently removed from memory. This cannot be undone.")
+        VStack(spacing: 20) {
+            routeMap
+            statsGrid
         }
     }
 
-    // MARK: - Route map
-
     private var routeMap: some View {
-        RouteMapView(coordinates: session.coordinates)
+        RouteMapView(coordinates: session.coordinates, segments: session.routeSegments)
             .frame(height: 260)
             .clipShape(RoundedRectangle(cornerRadius: 18))
             .padding(.horizontal)
             .padding(.top, 4)
     }
-
-    // MARK: - Stats grid
 
     private var statsGrid: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -59,119 +31,163 @@ struct SummaryView: View {
                 columns: [GridItem(.flexible()), GridItem(.flexible())],
                 spacing: 10
             ) {
-                SummaryStatCard(
-                    label: "Distance",
-                    value: session.totalDistance.formattedDistance,
-                    icon: "map.fill",
-                    color: .blue
-                )
-                SummaryStatCard(
-                    label: "Duration",
-                    value: session.duration.formattedDuration,
-                    icon: "clock.fill",
-                    color: .purple
-                )
-                SummaryStatCard(
-                    label: "Elev. Gain",
-                    value: String(format: "%.0f m", session.elevationGain),
-                    icon: "arrow.up.right",
-                    color: .green
-                )
-                SummaryStatCard(
-                    label: "Elev. Loss",
-                    value: String(format: "%.0f m", session.elevationLoss),
-                    icon: "arrow.down.right",
-                    color: .orange
-                )
-                SummaryStatCard(
-                    label: "Max Speed",
-                    value: session.maxSpeed.formattedSpeed,
-                    icon: "speedometer",
-                    color: .red
-                )
-                SummaryStatCard(
-                    label: "Avg Speed",
-                    value: session.averageSpeed.formattedSpeed,
-                    icon: "figure.walk",
-                    color: .teal
-                )
-                SummaryStatCard(
-                    label: "Max Altitude",
-                    value: String(format: "%.0f m", session.maxAltitude),
-                    icon: "mountain.2.fill",
-                    color: .indigo
-                )
-                SummaryStatCard(
-                    label: "Waypoints",
-                    value: "\(session.waypoints.count)",
-                    icon: "mappin.circle.fill",
-                    color: .pink
-                )
+                SummaryStatCard(label: "Distance", value: session.totalDistance.formattedDistance, icon: "map.fill", color: .blue)
+                SummaryStatCard(label: "Moving Time", value: session.duration.formattedDuration, icon: "clock.fill", color: .purple)
+                SummaryStatCard(label: "Elev. Gain", value: String(format: "%.0f m", session.elevationGain), icon: "arrow.up.right", color: .green)
+                SummaryStatCard(label: "Elev. Loss", value: String(format: "%.0f m", session.elevationLoss), icon: "arrow.down.right", color: .orange)
+                SummaryStatCard(label: "Avg Speed", value: session.averageSpeed.formattedSpeed, icon: "figure.walk", color: .teal)
+                SummaryStatCard(label: "Max Speed", value: session.maxSpeed.formattedSpeed, icon: "speedometer", color: .red)
+                if let steps = session.steps {
+                    SummaryStatCard(label: "Steps", value: steps.formatted(), icon: "shoeprints.fill", color: .indigo)
+                }
+                SummaryStatCard(label: "Max Altitude", value: String(format: "%.0f m", session.maxAltitude), icon: "mountain.2.fill", color: .indigo)
                 if let avg = session.averageHeartRate {
-                    SummaryStatCard(
-                        label: "Avg Heart Rate",
-                        value: "\(Int(avg)) bpm",
-                        icon: "heart.fill",
-                        color: .red
-                    )
+                    SummaryStatCard(label: "Avg Heart Rate", value: "\(Int(avg)) bpm", icon: "heart.fill", color: .red)
                 }
                 if let maxHR = session.maxHeartRate {
-                    SummaryStatCard(
-                        label: "Max Heart Rate",
-                        value: "\(Int(maxHR)) bpm",
-                        icon: "heart.circle.fill",
-                        color: .red
-                    )
+                    SummaryStatCard(label: "Max Heart Rate", value: "\(Int(maxHR)) bpm", icon: "heart.circle.fill", color: .red)
                 }
                 if session.activeCalories > 0 {
-                    SummaryStatCard(
-                        label: "Calories",
-                        value: String(format: "%.0f kcal", session.activeCalories),
-                        icon: "flame.fill",
-                        color: .orange
-                    )
+                    SummaryStatCard(label: "Calories", value: String(format: "%.0f kcal", session.activeCalories), icon: "flame.fill", color: .orange)
                 }
             }
             .padding(.horizontal)
         }
     }
+}
 
-    // MARK: - Privacy footer
+/// Hike or Walk tag.
+struct SessionKindPicker: View {
+    @Binding var kind: SessionKind
 
-    private var privacyFooter: some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 6) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.largeTitle)
-                    .foregroundStyle(.green)
-                Text("Zero data retained")
-                    .font(.headline)
-                Text("Your route and stats exist only in memory right now. Tapping the button below erases them permanently — no backup, no cloud, no trace.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 8)
-            }
-
-            Button {
-                showDeleteConfirm = true
-            } label: {
-                Label("Finish & Delete Data", systemImage: "trash.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(.red.opacity(0.9))
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 15))
+    var body: some View {
+        Picker("Type", selection: $kind) {
+            ForEach(SessionKind.allCases) { kind in
+                Label(kind.title, systemImage: kind.symbol).tag(kind)
             }
         }
-        .padding(20)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .pickerStyle(.segmented)
         .padding(.horizontal)
     }
 }
 
+/// Shown when a session ends: tag it, then Save to history or Discard.
+struct SummaryView: View {
+    let session: HikingSession
+    let onSave: (SessionKind) -> Void
+    let onDiscard: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var kind: SessionKind = .hike
+    @State private var showDiscardConfirm = false
+    @State private var savedCount = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    SessionKindPicker(kind: $kind)
+                    SummaryContent(session: session)
+                    privacyNote
+                }
+                .padding(.bottom, 24)
+            }
+            .safeAreaInset(edge: .bottom) { actions }
+            .navigationTitle(session.startTime.formatted(date: .abbreviated, time: .omitted))
+            .navigationBarTitleDisplayMode(.large)
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .interactiveDismissDisabled()
+        }
+        .sensoryFeedback(.success, trigger: savedCount)
+        .confirmationDialog(
+            "Discard this session?",
+            isPresented: $showDiscardConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Discard", role: .destructive) {
+                onDiscard()
+                dismiss()
+            }
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("The route and stats will be deleted. This can't be undone.")
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 10) {
+            Button {
+                onSave(kind)
+                savedCount += 1
+                dismiss()
+            } label: {
+                Text("Save \(kind.title)")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+
+            Button("Discard", role: .destructive) {
+                showDiscardConfirm = true
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: 44)
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .background(.bar)
+    }
+
+    private var privacyNote: some View {
+        Label("Saved only on this iPhone. Nothing is uploaded.", systemImage: "lock.shield.fill")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal)
+    }
+}
+
+/// A saved session from history.
+struct SessionDetailView: View {
+    @Bindable var session: Session
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDeleteConfirm = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                SessionKindPicker(kind: $session.kind)
+                SummaryContent(session: session.summary)
+            }
+            .padding(.bottom, 24)
+        }
+        .navigationTitle(session.startDate.formatted(date: .abbreviated, time: .shortened))
+        .navigationBarTitleDisplayMode(.inline)
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    showDeleteConfirm = true
+                }
+            }
+        }
+        .confirmationDialog(
+            "Delete this \(session.kind.title.lowercased())?",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                context.delete(session)
+                try? context.save()
+                dismiss()
+            }
+        } message: {
+            Text("It will be removed from this iPhone. This can't be undone.")
+        }
+    }
+}
+
 #Preview {
-    SummaryView(session: HikingSession(startTime: .now.addingTimeInterval(-3600), endTime: .now)) { }
+    SummaryView(session: HikingSession(startTime: .now.addingTimeInterval(-3600), endTime: .now), onSave: { _ in }, onDiscard: {})
 }

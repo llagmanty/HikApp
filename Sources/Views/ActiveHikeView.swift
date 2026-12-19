@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import MapKit
 import CoreLocation
@@ -7,6 +8,7 @@ struct ActiveHikeView: View {
     @EnvironmentObject var healthKitManager: HealthKitManager
     @EnvironmentObject var weatherManager: WeatherManager
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
 
     @State private var isFollowing = true
     @State private var completedSession: HikingSession?
@@ -46,6 +48,11 @@ struct ActiveHikeView: View {
             await weatherManager.fetchIfNeeded(for: loc)
         }
         .onAppear(perform: beginSession)
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.finishActiveSession) { _, finish in
+            if finish { finishSession() }
+        }
+        #endif
         .sensoryFeedback(.start, trigger: recorder.startDate)
         .sensoryFeedback(.selection, trigger: pauseToggles)
         .sensoryFeedback(.success, trigger: finishCount)
@@ -53,7 +60,11 @@ struct ActiveHikeView: View {
             if sessionFinished { dismiss() }
         }) {
             if let s = completedSession {
-                SummaryView(session: s) {
+                SummaryView(session: s) { kind in
+                    context.insert(Session(summary: s, kind: kind))
+                    try? context.save()
+                    healthKitManager.reset()
+                } onDiscard: {
                     healthKitManager.reset()
                 }
             }

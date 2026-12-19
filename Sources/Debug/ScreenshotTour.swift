@@ -1,5 +1,6 @@
 #if DEBUG && targetEnvironment(simulator)
 import CoreLocation
+import SwiftData
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,9 @@ import UIKit
 final class TourDriver {
     static let shared = TourDriver()
     var showActiveSession = false
+    var finishActiveSession = false
+    var showHistory = false
+    var openFirstSession = false
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -21,25 +25,61 @@ enum ScreenshotTour {
     struct Step {
         let name: String
         let wait: Double
-        var before: (@MainActor (SessionRecorder) -> Void)?
+        var before: (@MainActor (SessionRecorder, ModelContext) -> Void)?
     }
 
     static let defaultSteps: [Step] = [
-        Step(name: "01-welcome", wait: 1.2),
-        Step(name: "02-home", wait: 6.0),
-        Step(name: "03-recording", wait: 3.0) { recorder in
+        Step(name: "01-home", wait: 6.5),
+        Step(name: "02-recording", wait: 3.0) { recorder, _ in
             TourDriver.shared.showActiveSession = true
             Task {
                 try? await Task.sleep(for: .seconds(0.8))
                 recorder.debugReplay(sampleRoute())
             }
         },
-        Step(name: "04-paused", wait: 1.0) { recorder in
-            recorder.pause()
+        Step(name: "03-summary", wait: 5.0) { _, _ in
+            TourDriver.shared.finishActiveSession = true
+        },
+        Step(name: "04-history", wait: 2.5) { _, context in
+            TourDriver.shared.finishActiveSession = false
+            TourDriver.shared.showActiveSession = false
+            seededSessions = seedHistory(in: context)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                TourDriver.shared.showHistory = true
+            }
+        },
+        Step(name: "05-detail", wait: 3.0) { _, _ in
+            TourDriver.shared.openFirstSession = true
         },
     ]
 
-    static func runIfRequested(recorder: SessionRecorder, steps: [Step] = defaultSteps) {
+    /// Sample sessions added for the history screenshots, removed again at the end.
+    static var seededSessions: [Session] = []
+
+    static func seedHistory(in context: ModelContext) -> [Session] {
+        let calendar = Calendar.current
+        let now = Date()
+        let samples: [(daysAgo: Int, kind: SessionKind, scale: Double)] = [
+            (1, .hike, 1.0), (3, .walk, 0.45), (6, .hike, 1.4), (12, .walk, 0.6), (29, .hike, 1.2), (36, .walk, 0.5),
+        ]
+        return samples.enumerated().map { index, sample in
+            let start = calendar.date(byAdding: .day, value: -sample.daysAgo, to: now) ?? now
+            let route = sampleRoute(start: start, scale: sample.scale, turn: Double(index) * 0.9)
+            var summary = HikingSession(startTime: start, endTime: route.last?.timestamp)
+            summary.waypoints = route
+            summary.routePoints = route.map { TrackPoint($0, segment: 0) }
+            summary.activeDuration = route.last.map { $0.timestamp.timeIntervalSince(start) }
+            summary.recordedElevationGain = 60 * sample.scale
+            summary.recordedElevationLoss = 58 * sample.scale
+            summary.steps = Int(summary.totalDistance / 0.75)
+            let session = Session(summary: summary, kind: sample.kind)
+            context.insert(session)
+            return session
+        }
+    }
+
+    static func runIfRequested(recorder: SessionRecorder, context: ModelContext, steps: [Step] = defaultSteps) {
         let flag = root.appendingPathComponent("RUN")
         guard let request = try? String(contentsOf: flag, encoding: .utf8) else { return }
         try? FileManager.default.removeItem(at: flag)
@@ -48,7 +88,7 @@ enum ScreenshotTour {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         Task { @MainActor in
             for step in steps {
-                step.before?(recorder)
+                step.before?(recorder, context)
                 try? await Task.sleep(for: .seconds(step.wait))
                 for style in [UIUserInterfaceStyle.dark, .light] {
                     setStyle(style)
@@ -59,18 +99,24 @@ enum ScreenshotTour {
             }
             recorder.discard()
             TourDriver.shared.showActiveSession = false
+            TourDriver.shared.showHistory = false
+            TourDriver.shared.openFirstSession = false
+            seededSessions.forEach { context.delete($0) }
+            seededSessions = []
+            try? context.save()
             try? Data("done".utf8).write(to: folder.appendingPathComponent("DONE"))
         }
     }
 
     /// A short loop with some climbing, for showing a route without walking.
-    static func sampleRoute() -> [CLLocation] {
-        let start = Date().addingTimeInterval(-1_500)
+    static func sampleRoute(start: Date = Date().addingTimeInterval(-1_500), scale: Double = 1, turn: Double = 0) -> [CLLocation] {
         let center = CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637)
         return (0..<120).map { i in
             let t = Double(i) / 120 * 1.6 * .pi
-            let lat = center.latitude + 0.0032 * sin(t) + 0.0004 * sin(t * 5)
-            let lon = center.longitude + 0.0048 * (1 - cos(t))
+            let dy = scale * (0.0032 * sin(t) + 0.0004 * sin(t * 5))
+            let dx = scale * 0.0048 * (1 - cos(t))
+            let lat = center.latitude + dy * cos(turn) - dx * 0.7 * sin(turn)
+            let lon = center.longitude + dx * cos(turn) + dy * 1.4 * sin(turn)
             return CLLocation(
                 coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                 altitude: 90 + 22 * sin(t * 1.3),
@@ -78,7 +124,7 @@ enum ScreenshotTour {
                 verticalAccuracy: 4,
                 course: -1,
                 speed: 1.3,
-                timestamp: start.addingTimeInterval(Double(i) * 12)
+                timestamp: start.addingTimeInterval(Double(i) * 12 * scale)
             )
         }
     }

@@ -65,7 +65,7 @@ struct WelcomeView: View {
             HStack(spacing: 20) {
                 badge(icon: "lock.shield.fill", text: "No login")
                 badge(icon: "icloud.slash.fill",  text: "No cloud")
-                badge(icon: "trash.fill",          text: "Auto-delete")
+                badge(icon: "iphone",              text: "On device")
             }
             .opacity(appeared ? 1 : 0)
         }

@@ -258,6 +258,7 @@ final class SessionRecorder {
         let end = checkpoint.pausedSince ?? checkpoint.savedAt
         var session = HikingSession(startTime: checkpoint.startDate, endTime: end)
         session.waypoints = checkpoint.points.map(\.location)
+        session.routePoints = checkpoint.points
         session.recordedDistance = TrackPoint.distance(of: checkpoint.points)
         session.recordedElevationGain = checkpoint.elevation.gain
         session.recordedElevationLoss = checkpoint.elevation.loss
@@ -285,6 +286,7 @@ final class SessionRecorder {
     private func makeSession(start: Date, end: Date, activeDuration: TimeInterval) -> HikingSession {
         var session = HikingSession(startTime: start, endTime: end)
         session.waypoints = points.map(\.location)
+        session.routePoints = points
         session.recordedDistance = distance
         session.recordedElevationGain = elevation.gain
         session.recordedElevationLoss = elevation.loss

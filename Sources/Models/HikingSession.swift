@@ -1,11 +1,13 @@
 import CoreLocation
 import Foundation
 
-struct HikingSession: Identifiable {
+nonisolated struct HikingSession: Identifiable {
     var id: Date { startTime }
     let startTime: Date
     var endTime: Date?
     var waypoints: [CLLocation] = []
+    /// The route with pause segments, as recorded. Empty for sessions built from bare waypoints.
+    var routePoints: [TrackPoint] = []
 
     // Values measured live by `SessionRecorder`. When set, they replace the estimates from waypoints:
     // distance skips the gaps while paused, and elevation comes from the barometer.
@@ -15,6 +17,9 @@ struct HikingSession: Identifiable {
     /// Recording time without pauses.
     var activeDuration: TimeInterval?
     var steps: Int?
+    /// From a saved session, where the individual heart-rate samples are not kept.
+    var recordedAverageHeartRate: Double?
+    var recordedMaxHeartRate: Double?
 
     var duration: TimeInterval {
         activeDuration ?? (endTime ?? Date()).timeIntervalSince(startTime)
@@ -60,18 +65,36 @@ struct HikingSession: Identifiable {
         waypoints.map(\.coordinate)
     }
 
+    /// The route split at pauses.
+    var routeSegments: [[CLLocationCoordinate2D]] {
+        guard !routePoints.isEmpty else { return [coordinates] }
+        var result: [[CLLocationCoordinate2D]] = []
+        var lastSegment: Int?
+        for point in routePoints {
+            let coordinate = CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
+            if point.segment == lastSegment {
+                result[result.count - 1].append(coordinate)
+            } else {
+                result.append([coordinate])
+                lastSegment = point.segment
+            }
+        }
+        return result
+    }
+
     // MARK: - Health data (from Apple Watch via HealthKit)
 
     var heartRateSamples: [(date: Date, bpm: Double)] = []
     var activeCalories: Double = 0
 
     var averageHeartRate: Double? {
+        if let recordedAverageHeartRate { return recordedAverageHeartRate }
         guard !heartRateSamples.isEmpty else { return nil }
         return heartRateSamples.map(\.bpm).reduce(0, +) / Double(heartRateSamples.count)
     }
 
     var maxHeartRate: Double? {
-        heartRateSamples.map(\.bpm).max()
+        recordedMaxHeartRate ?? heartRateSamples.map(\.bpm).max()
     }
 
     var minHeartRate: Double? {

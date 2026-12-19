@@ -1,0 +1,146 @@
+import SwiftData
+import SwiftUI
+
+/// Saved sessions, grouped by month, newest first.
+struct HistoryView: View {
+    @Query(sort: \Session.startDate, order: .reverse) private var sessions: [Session]
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var showDeleteAllConfirm = false
+    @State private var path: [Session] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            Group {
+                if sessions.isEmpty {
+                    ContentUnavailableView(
+                        "No sessions yet",
+                        systemImage: "figure.hiking",
+                        description: Text("Hikes and walks you save appear here. They stay on this iPhone.")
+                    )
+                } else {
+                    list
+                }
+            }
+            .navigationTitle("History")
+            .navigationDestination(for: Session.self) { SessionDetailView(session: $0) }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+                if !sessions.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("More", systemImage: "ellipsis") {
+                            Button("Delete All Sessions", systemImage: "trash", role: .destructive) {
+                                showDeleteAllConfirm = true
+                            }
+                        }
+                    }
+                }
+            }
+            .confirmationDialog(
+                "Delete all \(sessions.count) sessions?",
+                isPresented: $showDeleteAllConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Delete All", role: .destructive, action: deleteAll)
+            } message: {
+                Text("Every saved hike and walk will be removed from this iPhone. This can't be undone.")
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.openFirstSession) { _, open in
+            if open, let first = sessions.first { path = [first] }
+        }
+        #endif
+    }
+
+    private var list: some View {
+        List {
+            ForEach(Session.groupedByMonth(sessions), id: \.month) { group in
+                Section {
+                    ForEach(group.sessions) { session in
+                        NavigationLink(value: session) {
+                            HistoryRow(session: session)
+                        }
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { context.delete(group.sessions[index]) }
+                        try? context.save()
+                    }
+                } header: {
+                    Text(group.month.formatted(.dateTime.month(.wide).year()))
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func deleteAll() {
+        try? context.delete(model: Session.self)
+        try? context.save()
+    }
+}
+
+struct HistoryRow: View {
+    let session: Session
+
+    var body: some View {
+        HStack(spacing: 14) {
+            RouteThumbnail(points: session.route)
+                .frame(width: 52, height: 52)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.startDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.headline)
+                Label(session.kind.title, systemImage: session.kind.symbol)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(session.distance.formattedDistance)
+                    .font(.headline.monospacedDigit())
+                Text(session.movingTime.formattedDuration)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The route's shape, drawn from the stored points. No map tiles, so nothing is fetched.
+struct RouteThumbnail: View {
+    let points: [TrackPoint]
+
+    var body: some View {
+        Canvas { context, size in
+            let inset: CGFloat = 8
+            let lats = points.map(\.latitude), lons = points.map(\.longitude)
+            guard points.count > 1, let minLat = lats.min(), let maxLat = lats.max(),
+                  let minLon = lons.min(), let maxLon = lons.max() else { return }
+            // Keep the shape's proportions (longitude degrees shrink away from the equator).
+            let lonScale = cos(((minLat + maxLat) / 2) * .pi / 180)
+            let width = max((maxLon - minLon) * lonScale, 1e-9), height = max(maxLat - minLat, 1e-9)
+            let scale = min((size.width - 2 * inset) / width, (size.height - 2 * inset) / height)
+            let offsetX = (size.width - width * scale) / 2, offsetY = (size.height - height * scale) / 2
+            func position(_ p: TrackPoint) -> CGPoint {
+                CGPoint(x: offsetX + (p.longitude - minLon) * lonScale * scale,
+                        y: offsetY + (maxLat - p.latitude) * scale)
+            }
+            var path = Path()
+            var lastSegment: Int?
+            for point in points {
+                if point.segment == lastSegment { path.addLine(to: position(point)) } else { path.move(to: position(point)) }
+                lastSegment = point.segment
+            }
+            context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+        }
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}

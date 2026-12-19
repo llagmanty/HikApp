@@ -4,6 +4,8 @@ import MapKit
 /// Static, non-interactive map used in the post-hike summary.
 struct RouteMapView: UIViewRepresentable {
     let coordinates: [CLLocationCoordinate2D]
+    /// Drawn as separate lines, so pauses leave a gap. Defaults to one line through `coordinates`.
+    var segments: [[CLLocationCoordinate2D]]? = nil
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -23,20 +25,10 @@ struct RouteMapView: UIViewRepresentable {
 
         if coordinates.count > 1 {
             let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
-            map.addOverlay(polyline)
-            map.setVisibleMapRect(
-                polyline.boundingMapRect,
-                edgePadding: UIEdgeInsets(top: 48, left: 32, bottom: 48, right: 32),
-                animated: false
-            )
-            // Tilt the summary overview to 3D after the region is set
-            let cam = MKMapCamera(
-                lookingAtCenter: map.region.center,
-                fromDistance: map.camera.altitude,
-                pitch: 45,
-                heading: map.camera.heading
-            )
-            map.setCamera(cam, animated: false)
+            for line in segments ?? [coordinates] where line.count > 1 {
+                map.addOverlay(MKPolyline(coordinates: line, count: line.count))
+            }
+            context.coordinator.frame(polyline.boundingMapRect, in: map)
         } else if let only = coordinates.first {
             map.setCenter(only, animated: false)
         }
@@ -57,6 +49,29 @@ struct RouteMapView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
+        /// Fits the route and tilts the camera. A map that has not been laid out yet (for example
+        /// in a screen that is just being presented) has no size, so it waits for one.
+        func frame(_ rect: MKMapRect, in map: MKMapView, attempt: Int = 0) {
+            guard map.bounds.width > 1, map.bounds.height > 1 else {
+                guard attempt < 40 else { return }
+                Task { @MainActor [weak self, weak map] in
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard let self, let map else { return }
+                    self.frame(rect, in: map, attempt: attempt + 1)
+                }
+                return
+            }
+            map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 48, left: 32, bottom: 48, right: 32), animated: false)
+            // Tilt the overview to 3D once the region is set.
+            let camera = MKMapCamera(
+                lookingAtCenter: map.region.center,
+                fromDistance: map.camera.altitude,
+                pitch: 45,
+                heading: map.camera.heading
+            )
+            map.setCamera(camera, animated: false)
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let polyline = overlay as? MKPolyline else {
                 return MKOverlayRenderer(overlay: overlay)

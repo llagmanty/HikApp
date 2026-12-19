@@ -35,6 +35,10 @@
 		DD0400000000000000000011 /* SessionRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0400000000000000000001 /* SessionRecorder.swift */; };
 		DD0500000000000000000011 /* HoldToFinishButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0500000000000000000001 /* HoldToFinishButton.swift */; };
 		DD0600000000000000000011 /* RecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0600000000000000000001 /* RecordingTests.swift */; };
+		EE0100000000000000000011 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0100000000000000000001 /* Session.swift */; };
+		EE0200000000000000000011 /* HistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0200000000000000000001 /* HistoryStore.swift */; };
+		EE0300000000000000000011 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0300000000000000000001 /* HistoryView.swift */; };
+		EE0400000000000000000011 /* HistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0400000000000000000001 /* HistoryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +84,10 @@
 		DD0400000000000000000001 /* SessionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecorder.swift; sourceTree = "<group>"; };
 		DD0500000000000000000001 /* HoldToFinishButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldToFinishButton.swift; sourceTree = "<group>"; };
 		DD0600000000000000000001 /* RecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingTests.swift; sourceTree = "<group>"; };
+		EE0100000000000000000001 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		EE0200000000000000000001 /* HistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStore.swift; sourceTree = "<group>"; };
+		EE0300000000000000000001 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		EE0400000000000000000001 /* HistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -131,6 +139,7 @@
 				AA0000000000000000000033 /* Extensions */,
 				AA0000000000000000000034 /* Views */,
 				DD0000000000000000000002 /* Recording */,
+				EE0000000000000000000002 /* History */,
 				CC0000000000000000000002 /* Debug */,
 			);
 			path = Sources;
@@ -208,6 +217,16 @@
 			path = Recording;
 			sourceTree = "<group>";
 		};
+		EE0000000000000000000002 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				EE0100000000000000000001 /* Session.swift */,
+				EE0200000000000000000001 /* HistoryStore.swift */,
+				EE0300000000000000000001 /* HistoryView.swift */,
+			);
+			path = History;
+			sourceTree = "<group>";
+		};
 		CC0000000000000000000002 /* Debug */ = {
 			isa = PBXGroup;
 			children = (
@@ -222,6 +241,7 @@
 				BB0000000000000000000001 /* FormattersTests.swift */,
 				BB0000000000000000000002 /* HikingSessionTests.swift */,
 				DD0600000000000000000001 /* RecordingTests.swift */,
+				EE0400000000000000000001 /* HistoryTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -349,6 +369,9 @@
 				DD0300000000000000000011 /* SessionCheckpoint.swift in Sources */,
 				DD0400000000000000000011 /* SessionRecorder.swift in Sources */,
 				DD0500000000000000000011 /* HoldToFinishButton.swift in Sources */,
+				EE0100000000000000000011 /* Session.swift in Sources */,
+				EE0200000000000000000011 /* HistoryStore.swift in Sources */,
+				EE0300000000000000000011 /* HistoryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -359,6 +382,7 @@
 				BB0000000000000000000011 /* FormattersTests.swift in Sources */,
 				BB0000000000000000000012 /* HikingSessionTests.swift in Sources */,
 				DD0600000000000000000011 /* RecordingTests.swift in Sources */,
+				EE0400000000000000000011 /* HistoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

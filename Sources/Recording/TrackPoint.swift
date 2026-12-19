@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 /// One recorded GPS fix. Plain values so a session can be saved to disk and restored after a crash.
-struct TrackPoint: Codable, Equatable, Sendable {
+nonisolated struct TrackPoint: Codable, Equatable, Sendable {
     var latitude: Double
     var longitude: Double
     var altitude: Double

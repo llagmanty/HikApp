@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import CoreLocation
 
@@ -9,6 +10,8 @@ struct HomeView: View {
     @State private var showingActiveHike = false
     @State private var unfinished: SessionCheckpoint?
     @State private var recoveredSession: HikingSession?
+    @State private var showingHistory = false
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -36,13 +39,33 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showingActiveHike) {
             ActiveHikeView()
+                .modelContext(context)
                 .environment(recorder)
                 .environmentObject(locationManager)
                 .environmentObject(healthKitManager)
                 .environmentObject(weatherManager)
         }
         .fullScreenCover(item: $recoveredSession) { session in
-            SummaryView(session: session) {}
+            SummaryView(session: session) { kind in
+                context.insert(Session(summary: session, kind: kind))
+                try? context.save()
+            } onDiscard: {}
+        }
+        .sheet(isPresented: $showingHistory) {
+            HistoryView()
+                .modelContext(context)
+        }
+        .overlay(alignment: .topLeading) {
+            Button("History", systemImage: "clock.arrow.circlepath") {
+                showingHistory = true
+            }
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(width: 48, height: 48)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .padding(.leading, 20)
+            .padding(.top, 56)
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
             if status == .authorizedWhenInUse || status == .authorizedAlways {
@@ -52,6 +75,15 @@ struct HomeView: View {
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: TourDriver.shared.showActiveSession) { _, show in
             showingActiveHike = show
+        }
+        #endif
+        .onAppear {
+            // Back on screen with a session still running (for example after the phone was locked).
+            if recorder.isActive { showingActiveHike = true }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.showHistory) { _, show in
+            showingHistory = show
         }
         #endif
         .task {
@@ -102,7 +134,7 @@ struct HomeView: View {
         HStack(spacing: 8) {
             Image(systemName: "lock.shield.fill")
                 .foregroundStyle(Color.accentColor)
-            Text("No login · No cloud · Session data deleted on exit")
+            Text("No login · No cloud · Saved only on this iPhone")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

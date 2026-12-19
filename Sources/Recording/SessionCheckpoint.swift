@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything needed to finish a session after the app was closed or crashed.
-struct SessionCheckpoint: Codable, Equatable, Sendable {
+nonisolated struct SessionCheckpoint: Codable, Equatable, Sendable {
     var startDate: Date
     var savedAt: Date
     var points: [TrackPoint]
@@ -21,7 +21,7 @@ struct SessionCheckpoint: Codable, Equatable, Sendable {
 }
 
 /// Stores the session in progress in one file on this iPhone. Nothing is synced or uploaded.
-enum SessionCheckpointStore {
+nonisolated enum SessionCheckpointStore {
     static var defaultURL: URL {
         URL.applicationSupportDirectory.appendingPathComponent("ActiveSession.json")
     }
