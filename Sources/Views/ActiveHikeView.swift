@@ -144,6 +144,7 @@ struct ActiveHikeView: View {
             // See-through: the map shows through a blur, tinted with the palette.
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(.ultraThinMaterial)
+                .opacity(0.7)
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(Palette.glassTint)
         }
