@@ -1,31 +1,25 @@
 import SwiftUI
 import MapKit
 import CoreLocation
-import CoreMotion
 
 struct ActiveHikeView: View {
-    @EnvironmentObject var locationManager: LocationManager
+    @Environment(SessionRecorder.self) private var recorder
     @EnvironmentObject var healthKitManager: HealthKitManager
     @EnvironmentObject var weatherManager: WeatherManager
     @Environment(\.dismiss) private var dismiss
 
-    @State private var startTime = Date()
-    @State private var elapsed: TimeInterval = 0
-    @State private var ticker: Timer?
     @State private var isFollowing = true
-    @State private var stepCount: Int = 0
-
     @State private var completedSession: HikingSession?
     @State private var showingSummary = false
     @State private var sessionFinished = false
-
-    private let pedometer = CMPedometer()
+    @State private var pauseToggles = 0
+    @State private var finishCount = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
             MapViewRepresentable(
-                waypoints: locationManager.waypoints,
-                currentLocation: locationManager.currentLocation,
+                points: recorder.points,
+                currentLocation: recorder.currentLocation,
                 isFollowing: $isFollowing
             )
             .ignoresSafeArea()
@@ -47,18 +41,19 @@ struct ActiveHikeView: View {
                 .padding(.top, 110)
             }
         }
-        .task(id: locationManager.currentLocation) {
-            guard let loc = locationManager.currentLocation else { return }
+        .task(id: recorder.currentLocation) {
+            guard let loc = recorder.currentLocation else { return }
             await weatherManager.fetchIfNeeded(for: loc)
         }
         .onAppear(perform: beginSession)
-        .onDisappear(perform: stopTicker)
+        .sensoryFeedback(.start, trigger: recorder.startDate)
+        .sensoryFeedback(.selection, trigger: pauseToggles)
+        .sensoryFeedback(.success, trigger: finishCount)
         .fullScreenCover(isPresented: $showingSummary, onDismiss: {
             if sessionFinished { dismiss() }
         }) {
             if let s = completedSession {
                 SummaryView(session: s) {
-                    locationManager.clearSession()
                     healthKitManager.reset()
                 }
             }
@@ -70,23 +65,31 @@ struct ActiveHikeView: View {
     private var statusBanner: some View {
         HStack(spacing: 16) {
 
-            // Left: timer
+            // Left: timer (recording time, without pauses)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(elapsed.formattedDuration)
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
-                        .lineLimit(1)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(recorder.activeDuration(at: context.date).formattedDuration)
+                            .font(.system(size: 28, weight: .bold).monospacedDigit())
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    }
 
-                    // Accent bar
-                    LinearGradient(
-                        colors: [Color(red: 0.45, green: 0.20, blue: 0.95),
-                                 Color(red: 0.25, green: 0.45, blue: 1.00)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 80, height: 3)
-                    .clipShape(Capsule())
+                    if recorder.state == .paused {
+                        Text("Paused")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    } else {
+                        // Accent bar
+                        LinearGradient(
+                            colors: [Color(red: 0.45, green: 0.20, blue: 0.95),
+                                     Color(red: 0.25, green: 0.45, blue: 1.00)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 80, height: 3)
+                        .clipShape(Capsule())
+                    }
                 }
             }
 
@@ -112,7 +115,7 @@ struct ActiveHikeView: View {
 
             // Right: step count
             VStack(alignment: .trailing, spacing: 0) {
-                Text("\(stepCount)")
+                Text("\(recorder.steps)")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.primary)
                     .contentTransition(.numericText())
@@ -150,15 +153,10 @@ struct ActiveHikeView: View {
     }
 
     private var statsRow: some View {
-        let pts = locationManager.waypoints
-        let dist = distance(from: pts)
-        let gain = elevationGain(from: pts)
-        let speed = max(0, locationManager.currentLocation?.speed ?? 0)
-
-        return HStack(spacing: 10) {
-            StatTile(label: "Distance", value: dist.formattedDistance, icon: "map")
-            StatTile(label: "Elev. Gain", value: String(format: "%.0f m", gain), icon: "arrow.up.right")
-            StatTile(label: "Speed", value: speed.formattedSpeed, icon: "speedometer")
+        HStack(spacing: 10) {
+            StatTile(label: "Distance", value: recorder.distance.formattedDistance, icon: "map")
+            StatTile(label: "Elev. Gain", value: String(format: "%.0f m", recorder.elevation.gain), icon: "arrow.up.right")
+            StatTile(label: "Speed", value: recorder.currentSpeed.formattedSpeed, icon: "speedometer")
             if healthKitManager.activeCalories > 0 {
                 StatTile(label: "Calories", value: String(format: "%.0f", healthKitManager.activeCalories), icon: "flame.fill")
             }
@@ -172,38 +170,30 @@ struct ActiveHikeView: View {
         HStack(spacing: 12) {
             Button(action: togglePause) {
                 Label(
-                    locationManager.isPaused ? "Resume" : "Pause",
-                    systemImage: locationManager.isPaused ? "play.fill" : "pause.fill"
+                    recorder.state == .paused ? "Resume" : "Pause",
+                    systemImage: recorder.state == .paused ? "play.fill" : "pause.fill"
                 )
                 .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(locationManager.isPaused ? Color.green : Color.orange)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(recorder.state == .paused ? Color.green : Color.orange)
                 .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 13))
+                .clipShape(Capsule())
             }
 
-            Button(action: finishSession) {
-                Label("Stop", systemImage: "stop.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.red)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 13))
-            }
+            HoldToFinishButton(action: finishSession)
         }
     }
 
     // MARK: - Session lifecycle
 
     private func beginSession() {
-        startTime = Date()
-        elapsed = 0
-        stepCount = 0
-        locationManager.startTracking()
-        startTicker()
-        startPedometer()
+        guard recorder.state == .idle else { return }
+        recorder.start()
+        let startTime = recorder.startDate ?? .now
+        #if DEBUG && targetEnvironment(simulator)
+        // The screenshot tour should not stop at the Health permission sheet.
+        if TourDriver.shared.showActiveSession { return }
+        #endif
         Task {
             let authorized = await healthKitManager.requestAuthorization()
             if authorized {
@@ -213,63 +203,22 @@ struct ActiveHikeView: View {
     }
 
     private func togglePause() {
-        if locationManager.isPaused {
-            locationManager.resumeTracking()
-            startTicker()
+        if recorder.state == .paused {
+            recorder.resume()
         } else {
-            locationManager.pauseTracking()
-            stopTicker()
+            recorder.pause()
         }
+        pauseToggles += 1
     }
 
     private func finishSession() {
-        locationManager.stopTracking()
-        stopTicker()
-        pedometer.stopUpdates()
         healthKitManager.stopObserving()
-
-        var s = HikingSession(startTime: startTime, endTime: Date())
-        s.waypoints = locationManager.waypoints
+        guard var s = recorder.finish() else { return }
         s.heartRateSamples = healthKitManager.heartRateSamples
         s.activeCalories = healthKitManager.activeCalories
         completedSession = s
         sessionFinished = true
+        finishCount += 1
         showingSummary = true
-    }
-
-    private func startTicker() {
-        stopTicker()
-        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            // Scheduled on the main run loop, so this runs on the main actor.
-            MainActor.assumeIsolated { elapsed += 1 }
-        }
-    }
-
-    private func stopTicker() {
-        ticker?.invalidate()
-        ticker = nil
-    }
-
-    private func startPedometer() {
-        guard CMPedometer.isStepCountingAvailable() else { return }
-        pedometer.startUpdates(from: startTime) { @Sendable data, error in
-            guard let steps = data?.numberOfSteps.intValue, error == nil else { return }
-            Task { @MainActor in stepCount = steps }
-        }
-    }
-
-    // MARK: - Stat helpers
-
-    private func distance(from pts: [CLLocation]) -> CLLocationDistance {
-        guard pts.count > 1 else { return 0 }
-        return zip(pts, pts.dropFirst()).reduce(0) { $0 + $1.1.distance(from: $1.0) }
-    }
-
-    private func elevationGain(from pts: [CLLocation]) -> Double {
-        guard pts.count > 1 else { return 0 }
-        return zip(pts, pts.dropFirst()).reduce(0) {
-            let d = $1.1.altitude - $1.0.altitude
-            return $0 + (d > 0 ? d : 0)
-        }
     }
 }

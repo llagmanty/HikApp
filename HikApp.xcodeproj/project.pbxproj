@@ -29,6 +29,12 @@
 		CC0000000000000000000011 /* ScreenshotTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* ScreenshotTour.swift */; };
 		BB0000000000000000000011 /* FormattersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000001 /* FormattersTests.swift */; };
 		BB0000000000000000000012 /* HikingSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000002 /* HikingSessionTests.swift */; };
+		DD0100000000000000000011 /* TrackPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0100000000000000000001 /* TrackPoint.swift */; };
+		DD0200000000000000000011 /* ElevationTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0200000000000000000001 /* ElevationTracker.swift */; };
+		DD0300000000000000000011 /* SessionCheckpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0300000000000000000001 /* SessionCheckpoint.swift */; };
+		DD0400000000000000000011 /* SessionRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0400000000000000000001 /* SessionRecorder.swift */; };
+		DD0500000000000000000011 /* HoldToFinishButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0500000000000000000001 /* HoldToFinishButton.swift */; };
+		DD0600000000000000000011 /* RecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0600000000000000000001 /* RecordingTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +74,12 @@
 		BB0000000000000000000001 /* FormattersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormattersTests.swift; sourceTree = "<group>"; };
 		BB0000000000000000000002 /* HikingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikingSessionTests.swift; sourceTree = "<group>"; };
 		BB0000000000000000000003 /* HikAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HikAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD0100000000000000000001 /* TrackPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackPoint.swift; sourceTree = "<group>"; };
+		DD0200000000000000000001 /* ElevationTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevationTracker.swift; sourceTree = "<group>"; };
+		DD0300000000000000000001 /* SessionCheckpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCheckpoint.swift; sourceTree = "<group>"; };
+		DD0400000000000000000001 /* SessionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecorder.swift; sourceTree = "<group>"; };
+		DD0500000000000000000001 /* HoldToFinishButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldToFinishButton.swift; sourceTree = "<group>"; };
+		DD0600000000000000000001 /* RecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +130,7 @@
 				AA0000000000000000000032 /* Managers */,
 				AA0000000000000000000033 /* Extensions */,
 				AA0000000000000000000034 /* Views */,
+				DD0000000000000000000002 /* Recording */,
 				CC0000000000000000000002 /* Debug */,
 			);
 			path = Sources;
@@ -179,8 +192,20 @@
 				AA000000000000000000001C /* SummaryStatCard.swift */,
 				AA0000000000000000000040 /* WalkingFigureView.swift */,
 				AA0000000000000000000047 /* WeatherWidget.swift */,
+				DD0500000000000000000001 /* HoldToFinishButton.swift */,
 			);
 			path = Components;
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000002 /* Recording */ = {
+			isa = PBXGroup;
+			children = (
+				DD0100000000000000000001 /* TrackPoint.swift */,
+				DD0200000000000000000001 /* ElevationTracker.swift */,
+				DD0300000000000000000001 /* SessionCheckpoint.swift */,
+				DD0400000000000000000001 /* SessionRecorder.swift */,
+			);
+			path = Recording;
 			sourceTree = "<group>";
 		};
 		CC0000000000000000000002 /* Debug */ = {
@@ -196,6 +221,7 @@
 			children = (
 				BB0000000000000000000001 /* FormattersTests.swift */,
 				BB0000000000000000000002 /* HikingSessionTests.swift */,
+				DD0600000000000000000001 /* RecordingTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -318,6 +344,11 @@
 				AA000000000000000000002F /* HomeMapBackground.swift in Sources */,
 				AA0000000000000000000041 /* WalkingFigureView.swift in Sources */,
 				CC0000000000000000000011 /* ScreenshotTour.swift in Sources */,
+				DD0100000000000000000011 /* TrackPoint.swift in Sources */,
+				DD0200000000000000000011 /* ElevationTracker.swift in Sources */,
+				DD0300000000000000000011 /* SessionCheckpoint.swift in Sources */,
+				DD0400000000000000000011 /* SessionRecorder.swift in Sources */,
+				DD0500000000000000000011 /* HoldToFinishButton.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -327,6 +358,7 @@
 			files = (
 				BB0000000000000000000011 /* FormattersTests.swift in Sources */,
 				BB0000000000000000000012 /* HikingSessionTests.swift in Sources */,
+				DD0600000000000000000011 /* RecordingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

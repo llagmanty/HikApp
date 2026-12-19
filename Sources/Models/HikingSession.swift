@@ -1,22 +1,34 @@
 import CoreLocation
 import Foundation
 
-struct HikingSession {
+struct HikingSession: Identifiable {
+    var id: Date { startTime }
     let startTime: Date
     var endTime: Date?
     var waypoints: [CLLocation] = []
 
+    // Values measured live by `SessionRecorder`. When set, they replace the estimates from waypoints:
+    // distance skips the gaps while paused, and elevation comes from the barometer.
+    var recordedDistance: CLLocationDistance?
+    var recordedElevationGain: Double?
+    var recordedElevationLoss: Double?
+    /// Recording time without pauses.
+    var activeDuration: TimeInterval?
+    var steps: Int?
+
     var duration: TimeInterval {
-        (endTime ?? Date()).timeIntervalSince(startTime)
+        activeDuration ?? (endTime ?? Date()).timeIntervalSince(startTime)
     }
 
     var totalDistance: CLLocationDistance {
+        if let recordedDistance { return recordedDistance }
         guard waypoints.count > 1 else { return 0 }
         return zip(waypoints, waypoints.dropFirst())
             .reduce(0) { $0 + $1.1.distance(from: $1.0) }
     }
 
     var elevationGain: Double {
+        if let recordedElevationGain { return recordedElevationGain }
         guard waypoints.count > 1 else { return 0 }
         return zip(waypoints, waypoints.dropFirst()).reduce(0) {
             let d = $1.1.altitude - $1.0.altitude
@@ -25,6 +37,7 @@ struct HikingSession {
     }
 
     var elevationLoss: Double {
+        if let recordedElevationLoss { return recordedElevationLoss }
         guard waypoints.count > 1 else { return 0 }
         return zip(waypoints, waypoints.dropFirst()).reduce(0) {
             let d = $1.0.altitude - $1.1.altitude

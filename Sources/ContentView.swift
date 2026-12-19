@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(SessionRecorder.self) private var recorder
     @State private var showWelcome = true
 
     var body: some View {
@@ -16,7 +17,7 @@ struct ContentView: View {
             }
         }
         #if DEBUG && targetEnvironment(simulator)
-        .task { ScreenshotTour.runIfRequested() }
+        .task { ScreenshotTour.runIfRequested(recorder: recorder) }
         #endif
     }
 }

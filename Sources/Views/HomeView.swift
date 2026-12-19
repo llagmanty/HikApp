@@ -5,7 +5,10 @@ struct HomeView: View {
     @EnvironmentObject var locationManager: LocationManager
     @EnvironmentObject var healthKitManager: HealthKitManager
     @EnvironmentObject var weatherManager: WeatherManager
+    @Environment(SessionRecorder.self) private var recorder
     @State private var showingActiveHike = false
+    @State private var unfinished: SessionCheckpoint?
+    @State private var recoveredSession: HikingSession?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -33,14 +36,41 @@ struct HomeView: View {
         }
         .fullScreenCover(isPresented: $showingActiveHike) {
             ActiveHikeView()
+                .environment(recorder)
                 .environmentObject(locationManager)
                 .environmentObject(healthKitManager)
                 .environmentObject(weatherManager)
+        }
+        .fullScreenCover(item: $recoveredSession) { session in
+            SummaryView(session: session) {}
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 showingActiveHike = true
             }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.showActiveSession) { _, show in
+            showingActiveHike = show
+        }
+        #endif
+        .task {
+            locationManager.refreshLocation()
+            unfinished = recorder.unfinishedCheckpoint()
+        }
+        .alert(
+            "Unfinished session",
+            isPresented: Binding(get: { unfinished != nil }, set: { if !$0 { unfinished = nil } }),
+            presenting: unfinished
+        ) { checkpoint in
+            Button("Finish") {
+                recoveredSession = recorder.finishRecovered(checkpoint)
+            }
+            Button("Discard", role: .destructive) {
+                SessionCheckpointStore.delete(at: recorder.checkpointURL)
+            }
+        } message: { checkpoint in
+            Text("A session started \(checkpoint.startDate.formatted(date: .abbreviated, time: .shortened)) was interrupted. Finish it to see the summary up to \(checkpoint.savedAt.formatted(date: .omitted, time: .shortened)), or discard it.")
         }
     }
 
@@ -98,6 +128,7 @@ struct HomeView: View {
 
 #Preview {
     HomeView()
+        .environment(SessionRecorder())
         .environmentObject(LocationManager())
         .environmentObject(HealthKitManager())
         .environmentObject(WeatherManager())

@@ -32,6 +32,7 @@ A private, no-account tracker for hikes and walks on iPhone and Apple Watch. You
 | Minimum OS | iOS 26 and watchOS 26 (Liquid Glass, SwiftData, HealthKit workout sessions on iPhone). |
 | Release | Free on the App Store, through TestFlight first. |
 | License | MIT (already in the repo). |
+| Crash-safe save (Phase 1) | The session in progress is saved to one file every 30 seconds and when the app leaves the screen. That file uses "protected until first unlock" instead of complete protection, because it must stay writable while the phone is locked in a pocket. It is deleted when the session is finished or discarded. The SwiftData history (Phase 2) keeps complete protection. |
 
 ## Current state (as of commit 5bee881)
 
