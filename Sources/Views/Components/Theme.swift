@@ -102,7 +102,7 @@ extension View {
         background {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(.ultraThinMaterial)
-                .opacity(0.7)
+                .opacity(0.84)
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(Palette.glassTint)
         }
