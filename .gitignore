@@ -17,3 +17,6 @@ build/
 .swiftpm/
 Package.resolved
 Packages/
+
+# Review screenshots from the Simulator screenshot tour
+Screenshots/

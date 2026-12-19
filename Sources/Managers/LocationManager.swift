@@ -2,6 +2,7 @@ import CoreLocation
 import Combine
 import Foundation
 
+@MainActor
 final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let clManager = CLLocationManager()
 
@@ -56,17 +57,23 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
 
     // MARK: - CLLocationManagerDelegate
 
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    // Core Location calls these on the thread that created the manager (the main thread).
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last,
               loc.horizontalAccuracy >= 0,
               loc.horizontalAccuracy <= 50 else { return }
-        currentLocation = loc
-        if isTracking && !isPaused {
-            waypoints.append(loc)
+        MainActor.assumeIsolated {
+            currentLocation = loc
+            if isTracking && !isPaused {
+                waypoints.append(loc)
+            }
         }
     }
 
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        authorizationStatus = manager.authorizationStatus
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        MainActor.assumeIsolated {
+            authorizationStatus = status
+        }
     }
 }

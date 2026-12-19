@@ -1,6 +1,7 @@
 import Foundation
 import HealthKit
 
+@MainActor
 final class HealthKitManager: NSObject, ObservableObject {
     private let store = HKHealthStore()
     private var heartRateQuery: HKAnchoredObjectQuery?
@@ -14,8 +15,8 @@ final class HealthKitManager: NSObject, ObservableObject {
 
     private let heartRateType = HKQuantityType(.heartRate)
     private let activeEnergyType = HKQuantityType(.activeEnergyBurned)
-    private let heartRateUnit = HKUnit.count().unitDivided(by: .minute())
-    private let energyUnit = HKUnit.kilocalorie()
+    nonisolated private static let heartRateUnit = HKUnit.count().unitDivided(by: .minute())
+    nonisolated private static let energyUnit = HKUnit.kilocalorie()
 
     override init() {
         super.init()
@@ -30,7 +31,7 @@ final class HealthKitManager: NSObject, ObservableObject {
         guard isAvailable else { return false }
         do {
             try await store.requestAuthorization(toShare: [], read: readTypes)
-            await MainActor.run { isAuthorized = true }
+            isAuthorized = true
             return true
         } catch {
             return false
@@ -51,11 +52,9 @@ final class HealthKitManager: NSObject, ObservableObject {
 
     func reset() {
         stopObserving()
-        DispatchQueue.main.async {
-            self.currentHeartRate = nil
-            self.heartRateSamples = []
-            self.activeCalories = 0
-        }
+        currentHeartRate = nil
+        heartRateSamples = []
+        activeCalories = 0
     }
 
     // MARK: - Heart Rate
@@ -67,28 +66,29 @@ final class HealthKitManager: NSObject, ObservableObject {
             predicate: predicate,
             anchor: nil,
             limit: HKObjectQueryNoLimit
-        ) { [weak self] _, samples, _, _, _ in
-            self?.processHeartRateSamples(samples)
+        ) { @Sendable [weak self] _, samples, _, _, _ in
+            let entries = Self.heartRateEntries(from: samples)
+            Task { @MainActor in self?.addHeartRate(entries) }
         }
-        query.updateHandler = { [weak self] _, samples, _, _, _ in
-            self?.processHeartRateSamples(samples)
+        query.updateHandler = { @Sendable [weak self] _, samples, _, _, _ in
+            let entries = Self.heartRateEntries(from: samples)
+            Task { @MainActor in self?.addHeartRate(entries) }
         }
         store.execute(query)
         heartRateQuery = query
     }
 
-    private func processHeartRateSamples(_ samples: [HKSample]?) {
-        guard let quantitySamples = samples as? [HKQuantitySample], !quantitySamples.isEmpty else { return }
-        let newEntries = quantitySamples.map { sample in
+    /// Runs on HealthKit's queue: turns samples into plain values that can cross to the main actor.
+    nonisolated private static func heartRateEntries(from samples: [HKSample]?) -> [(date: Date, bpm: Double)] {
+        (samples as? [HKQuantitySample] ?? []).map { sample in
             (date: sample.startDate, bpm: sample.quantity.doubleValue(for: heartRateUnit))
         }
-        let latestBPM = newEntries.last?.bpm
-        DispatchQueue.main.async {
-            self.heartRateSamples.append(contentsOf: newEntries)
-            if let bpm = latestBPM {
-                self.currentHeartRate = bpm
-            }
-        }
+    }
+
+    private func addHeartRate(_ entries: [(date: Date, bpm: Double)]) {
+        guard !entries.isEmpty else { return }
+        heartRateSamples.append(contentsOf: entries)
+        if let bpm = entries.last?.bpm { currentHeartRate = bpm }
     }
 
     // MARK: - Active Energy
@@ -100,22 +100,25 @@ final class HealthKitManager: NSObject, ObservableObject {
             predicate: predicate,
             anchor: nil,
             limit: HKObjectQueryNoLimit
-        ) { [weak self] _, samples, _, _, _ in
-            self?.processEnergySamples(samples)
+        ) { @Sendable [weak self] _, samples, _, _, _ in
+            let total = Self.energyTotal(of: samples)
+            Task { @MainActor in self?.addEnergy(total) }
         }
-        query.updateHandler = { [weak self] _, samples, _, _, _ in
-            self?.processEnergySamples(samples)
+        query.updateHandler = { @Sendable [weak self] _, samples, _, _, _ in
+            let total = Self.energyTotal(of: samples)
+            Task { @MainActor in self?.addEnergy(total) }
         }
         store.execute(query)
         energyQuery = query
     }
 
-    private func processEnergySamples(_ samples: [HKSample]?) {
-        guard let quantitySamples = samples as? [HKQuantitySample], !quantitySamples.isEmpty else { return }
-        let total = quantitySamples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: energyUnit) }
-        DispatchQueue.main.async {
-            self.activeCalories += total
-        }
+    nonisolated private static func energyTotal(of samples: [HKSample]?) -> Double {
+        (samples as? [HKQuantitySample] ?? []).reduce(0.0) { $0 + $1.quantity.doubleValue(for: energyUnit) }
+    }
+
+    private func addEnergy(_ total: Double) {
+        guard total > 0 else { return }
+        activeCalories += total
     }
 
     // MARK: - Summary stats

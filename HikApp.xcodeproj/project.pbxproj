@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		49700ABF2F9B1B7800FEAAEF /* GoogleGenerativeAI in Frameworks */ = {isa = PBXBuildFile; productRef = 49700ABE2F9B1B7800FEAAEF /* GoogleGenerativeAI */; };
 		AA0000000000000000000021 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* App.swift */; };
 		AA0000000000000000000022 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000012 /* ContentView.swift */; };
 		AA0000000000000000000023 /* HikingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* HikingSession.swift */; };
@@ -27,7 +26,20 @@
 		AA0000000000000000000043 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000042 /* HealthKitManager.swift */; };
 		AA0000000000000000000046 /* WeatherManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000045 /* WeatherManager.swift */; };
 		AA0000000000000000000048 /* WeatherWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000047 /* WeatherWidget.swift */; };
+		CC0000000000000000000011 /* ScreenshotTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* ScreenshotTour.swift */; };
+		BB0000000000000000000011 /* FormattersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000001 /* FormattersTests.swift */; };
+		BB0000000000000000000012 /* HikingSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000002 /* HikingSessionTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BB0000000000000000000021 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000005;
+			remoteInfo = HikApp;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		AA0000000000000000000004 /* HikApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HikApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -52,6 +64,10 @@
 		AA0000000000000000000044 /* HikApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HikApp.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000045 /* WeatherManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000047 /* WeatherWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherWidget.swift; sourceTree = "<group>"; };
+		CC0000000000000000000001 /* ScreenshotTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTour.swift; sourceTree = "<group>"; };
+		BB0000000000000000000001 /* FormattersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormattersTests.swift; sourceTree = "<group>"; };
+		BB0000000000000000000002 /* HikingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikingSessionTests.swift; sourceTree = "<group>"; };
+		BB0000000000000000000003 /* HikAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HikAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -59,7 +75,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				49700ABF2F9B1B7800FEAAEF /* GoogleGenerativeAI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -70,6 +92,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000030 /* Sources */,
+				BB0000000000000000000004 /* Tests */,
 				AA000000000000000000001D /* Assets.xcassets */,
 				AA0000000000000000000003 /* Products */,
 			);
@@ -79,6 +102,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000004 /* HikApp.app */,
+				BB0000000000000000000003 /* HikAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -94,6 +118,7 @@
 				AA0000000000000000000032 /* Managers */,
 				AA0000000000000000000033 /* Extensions */,
 				AA0000000000000000000034 /* Views */,
+				CC0000000000000000000002 /* Debug */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -158,6 +183,23 @@
 			path = Components;
 			sourceTree = "<group>";
 		};
+		CC0000000000000000000002 /* Debug */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000001 /* ScreenshotTour.swift */,
+			);
+			path = Debug;
+			sourceTree = "<group>";
+		};
+		BB0000000000000000000004 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000001 /* FormattersTests.swift */,
+				BB0000000000000000000002 /* HikingSessionTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -178,6 +220,24 @@
 			productReference = AA0000000000000000000004 /* HikApp.app */;
 			productType = "com.apple.product-type.application";
 		};
+		BB0000000000000000000030 /* HikAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB0000000000000000000040 /* Build configuration list for PBXNativeTarget "HikAppTests" */;
+			buildPhases = (
+				BB0000000000000000000031 /* Sources */,
+				BB0000000000000000000032 /* Frameworks */,
+				BB0000000000000000000033 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BB0000000000000000000022 /* PBXTargetDependency */,
+			);
+			name = HikAppTests;
+			productName = HikAppTests;
+			productReference = BB0000000000000000000003 /* HikAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -191,10 +251,14 @@
 					AA0000000000000000000005 = {
 						CreatedOnToolsVersion = 15.0;
 					};
+					BB0000000000000000000030 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = AA0000000000000000000005;
+					};
 				};
 			};
 			buildConfigurationList = AA0000000000000000000009 /* Build configuration list for PBXProject "HikApp" */;
-			compatibilityVersion = "Xcode 14.0";
+			compatibilityVersion = "Xcode 26.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -202,14 +266,12 @@
 				Base,
 			);
 			mainGroup = AA0000000000000000000002;
-			packageReferences = (
-				49700ABD2F9B1B7800FEAAEF /* XCRemoteSwiftPackageReference "generative-ai-swift" */,
-			);
 			productRefGroup = AA0000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				AA0000000000000000000005 /* HikApp */,
+				BB0000000000000000000030 /* HikAppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -220,6 +282,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA000000000000000000002D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000033 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,10 +317,28 @@
 				AA000000000000000000002E /* WelcomeView.swift in Sources */,
 				AA000000000000000000002F /* HomeMapBackground.swift in Sources */,
 				AA0000000000000000000041 /* WalkingFigureView.swift in Sources */,
+				CC0000000000000000000011 /* ScreenshotTour.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB0000000000000000000031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BB0000000000000000000011 /* FormattersTests.swift in Sources */,
+				BB0000000000000000000012 /* HikingSessionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BB0000000000000000000022 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000005 /* HikApp */;
+			targetProxy = BB0000000000000000000021 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		AA000000000000000000000B /* Debug */ = {
@@ -305,7 +392,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -361,7 +448,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -382,7 +469,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -391,7 +478,9 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.miguelserna.hikapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -407,7 +496,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -416,8 +505,52 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.miguelserna.hikapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BB0000000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = LTA88BWZS2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.miguelserna.hikappTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HikApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HikApp";
+			};
+			name = Debug;
+		};
+		BB0000000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = LTA88BWZS2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.miguelserna.hikappTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HikApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HikApp";
 			};
 			name = Release;
 		};
@@ -442,26 +575,17 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		BB0000000000000000000040 /* Build configuration list for PBXNativeTarget "HikAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB0000000000000000000041 /* Debug */,
+				BB0000000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		49700ABD2F9B1B7800FEAAEF /* XCRemoteSwiftPackageReference "generative-ai-swift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/google/generative-ai-swift";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.5.6;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		49700ABE2F9B1B7800FEAAEF /* GoogleGenerativeAI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 49700ABD2F9B1B7800FEAAEF /* XCRemoteSwiftPackageReference "generative-ai-swift" */;
-			productName = GoogleGenerativeAI;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AA0000000000000000000001 /* Project object */;
 }

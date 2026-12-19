@@ -4,14 +4,19 @@ struct ContentView: View {
     @State private var showWelcome = true
 
     var body: some View {
-        if showWelcome {
-            WelcomeView {
-                withAnimation(.easeInOut(duration: 0.5)) {
-                    showWelcome = false
+        Group {
+            if showWelcome {
+                WelcomeView {
+                    withAnimation(.easeInOut(duration: 0.5)) {
+                        showWelcome = false
+                    }
                 }
+            } else {
+                HomeView()
             }
-        } else {
-            HomeView()
         }
+        #if DEBUG && targetEnvironment(simulator)
+        .task { ScreenshotTour.runIfRequested() }
+        #endif
     }
 }

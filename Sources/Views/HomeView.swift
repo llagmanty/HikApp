@@ -37,7 +37,7 @@ struct HomeView: View {
                 .environmentObject(healthKitManager)
                 .environmentObject(weatherManager)
         }
-        .onChange(of: locationManager.authorizationStatus) { status in
+        .onChange(of: locationManager.authorizationStatus) { _, status in
             if status == .authorizedWhenInUse || status == .authorizedAlways {
                 showingActiveHike = true
             }

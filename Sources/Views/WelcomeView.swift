@@ -22,7 +22,11 @@ struct WelcomeView: View {
         .onAppear {
             withAnimation(.easeOut(duration: 0.6)) { appeared = true }
             withAnimation(.linear(duration: duration)) { progress = 1 }
-            DispatchQueue.main.asyncAfter(deadline: .now() + duration) { onFinish() }
+        }
+        .task {
+            // Cancelled if the user taps through first, so onFinish runs only once.
+            guard (try? await Task.sleep(for: .seconds(duration))) != nil else { return }
+            onFinish()
         }
     }
 

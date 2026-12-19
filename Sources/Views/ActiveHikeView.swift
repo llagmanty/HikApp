@@ -240,7 +240,8 @@ struct ActiveHikeView: View {
     private func startTicker() {
         stopTicker()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            elapsed += 1
+            // Scheduled on the main run loop, so this runs on the main actor.
+            MainActor.assumeIsolated { elapsed += 1 }
         }
     }
 
@@ -251,11 +252,9 @@ struct ActiveHikeView: View {
 
     private func startPedometer() {
         guard CMPedometer.isStepCountingAvailable() else { return }
-        pedometer.startUpdates(from: startTime) { data, error in
-            guard let data, error == nil else { return }
-            DispatchQueue.main.async {
-                stepCount = data.numberOfSteps.intValue
-            }
+        pedometer.startUpdates(from: startTime) { @Sendable data, error in
+            guard let steps = data?.numberOfSteps.intValue, error == nil else { return }
+            Task { @MainActor in stepCount = steps }
         }
     }
 
