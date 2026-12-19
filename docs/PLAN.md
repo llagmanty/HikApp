@@ -1,0 +1,116 @@
+# HikApp v2 plan
+
+Owner: Miguel Serna · Agreed: 19 Dec 2026 · Branch: `v2`
+
+## What HikApp is
+
+A private, no-account tracker for hikes and walks on iPhone and Apple Watch. You open it, tap Start, walk, and tap Stop. Everything stays on your phone.
+
+## Privacy rules (non-negotiable)
+
+- No login, no account, no sign-up, no onboarding forms.
+- No analytics, crash reporters, ad SDKs or any third-party SDK.
+- No iCloud or CloudKit sync. History lives only on the device.
+- The only network call is WeatherKit (current weather for the current location). Nothing else leaves the phone.
+- Apple Health is used only with the user's permission. HikApp reads heart rate and active calories, and saves each session as a workout with its route.
+- The user can delete any session, or all data, from inside the app.
+- App Store privacy label target: **Data Not Collected**.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| History | Saved on the phone (SwiftData, no CloudKit). Each session can be deleted. |
+| Hike vs walk | One tracker. On the summary the user tags the session **Hike** or **Walk** (default: Hike). The tag sets the Health workout type (`.hiking` / `.walking`). |
+| Apple Health | Read heart rate and active calories. Save each session as a workout with its GPS route. |
+| Apple Watch | A watchOS app to start, pause and stop, showing time, distance and heart rate. |
+| Locked phone | Keep tracking in the background. No Live Activity or spoken updates in v1. |
+| Weather | Keep the weather chip (WeatherKit), on by default. |
+| Extras in v1 | Totals and stats (week and month); km or miles setting. |
+| Not in v1 | Photos on the route, GPX export, Live Activity, spoken updates. Photos come later. |
+| Appearance | Dark-first, map-first, glass panels; also supports light mode (follows the system). |
+| Minimum OS | iOS 26 and watchOS 26 (Liquid Glass, SwiftData, HealthKit workout sessions on iPhone). |
+| Release | Free on the App Store, through TestFlight first. |
+| License | MIT (already in the repo). |
+
+## Current state (as of commit 5bee881)
+
+About 1,600 lines of SwiftUI. Welcome → Home map → Active hike (route, time, distance, elevation, steps, heart rate, calories, weather) → Summary → "Delete & Finish" wipes everything.
+
+Known problems:
+1. Tracking stops when the screen locks (`allowsBackgroundLocationUpdates = false`, no background mode).
+2. No history; every session is deleted.
+3. The `.build/` folder (about 4,780 files) is committed even though `.gitignore` lists it.
+4. The repo has both `Package.swift` and `HikApp.xcodeproj`. The Xcode project is the one to use.
+5. Deployment target is iOS 16 and Swift 5.
+6. Elevation uses GPS altitude only, which is noisy.
+7. README describes the old "zero data at rest" model.
+
+## Screens
+
+1. **Home**: full-screen map (muted style), weather chip (glass, top left), "This week" glass card (distance, time, sessions), big Start button at the bottom, History and Settings buttons.
+2. **Active session**: map follows the user with the route drawn in the accent colour. At the top, an **island pill** (see design notes): compact shows time and distance, tap to expand into a glass panel with pace, elevation gain, heart rate, steps and calories. Glass control bar at the bottom: Pause/Resume, and Finish (press and hold to avoid accidental stops).
+3. **Summary**: route map, stat grid, Hike/Walk tag, **Save** (saves to history and Health) or **Discard** (with confirmation).
+4. **History**: list grouped by month. Each row shows a small route thumbnail, date, tag, distance and time. Tap opens the detail screen (same layout as Summary). Swipe to delete.
+5. **Stats**: Week / Month toggle; totals for distance, moving time, elevation gain and session count; bar chart (Swift Charts) for the period.
+6. **Settings**: Units (Automatic / Metric / Imperial), Apple Health on/off, Weather on/off, Delete all data, a privacy statement in plain words, About and licences.
+7. **Watch**: Start; during the session show time, distance and heart rate; Pause/Resume and End.
+
+## Data model (SwiftData, on device only)
+
+`Session`
+- `id: UUID`, `startDate`, `endDate`, `kind` (hike/walk)
+- `distance` (m), `duration` (s), `movingTime` (s)
+- `elevationGain`, `elevationLoss`, `minAltitude`, `maxAltitude` (m)
+- `averageSpeed`, `maxSpeed` (m/s), `steps`
+- `averageHeartRate`, `maxHeartRate`, `activeCalories` (optional)
+- `routeData: Data` (encoded array of lat, lon, altitude, timestamp; stored with `@Attribute(.externalStorage)`)
+- `healthWorkoutID: UUID?` (set when saved to Health)
+
+Rules: `ModelConfiguration(cloudKitDatabase: .none)`; store files use complete file protection. A session in progress is checkpointed to disk every 30 seconds, so a crash or kill does not lose the hike; on next launch the app offers to finish or discard it.
+
+## Technical approach
+
+- **Location**: `CLLocationUpdate.liveUpdates(.fitness)` plus `CLBackgroundActivitySession` while a session runs, so "When In Use" permission is enough (no "Always" prompt). Add `location` to `UIBackgroundModes`. Keep the accuracy filter (drop fixes worse than 50 m).
+- **Elevation**: use `CMAltimeter` relative altitude for gain and loss when available; fall back to GPS altitude with smoothing.
+- **Steps**: `CMPedometer` (already used).
+- **Health**: `HKWorkoutSession` + `HKLiveWorkoutBuilder` (available on iPhone from iOS 26) with `HKWorkoutRouteBuilder` for the route. Request write for workouts and workout routes; read heart rate and active energy.
+- **Watch**: when the Watch app starts or joins a session, the Watch runs the primary `HKWorkoutSession` (better heart rate) and mirrors it to the iPhone; the iPhone records the GPS route. Only the primary device saves the workout, so it is never saved twice. Without a Watch, the iPhone runs the session itself.
+- **Weather**: WeatherKit, fetched at most every 15 minutes or 10 km (existing logic). Show the Apple Weather attribution and legal link (required by Apple).
+- **Units**: `Measurement` + `MeasurementFormatter`; setting overrides the locale.
+- **Architecture**: SwiftUI, Swift 6 language mode, `@Observable` models, one `SessionRecorder` that owns location, motion, altimeter and Health for an active session.
+- **Privacy files**: `PrivacyInfo.xcprivacy` declaring no tracking and no collected data; usage strings in plain words.
+
+## Phases
+
+Each phase ends with: build passes, tests pass, app runs in the simulator, screenshots shown to Miguel, then commit and push to `v2`.
+
+0. **Housekeeping**: remove `.build/` from git; make `HikApp.xcodeproj` the single source of truth (move tests into an Xcode test target, remove `Package.swift` and `.swiftpm/`); remove `.vscode/` and `.github/copilot-instructions.md`; iOS 26, Swift 6; check team `LTA88BWZS2` and bundle ID `com.miguelserna.hikapp`.
+1. **Reliable tracking**: background location, altimeter, crash-safe checkpointing, Pause/Resume, hold-to-finish.
+2. **History**: SwiftData model, Save/Discard on the summary, Hike/Walk tag, History list and detail, delete one and delete all.
+3. **Apple Health**: workout session, save workout with route, heart rate and calories, Health toggle in Settings.
+4. **Stats and units**: Stats screen with week/month totals and chart; units setting.
+5. **Design pass**: apply the design notes below to every screen, in dark and light.
+6. **Apple Watch app**: watchOS target, start/pause/end, mirroring to iPhone.
+7. **App Store prep**: privacy policy page, privacy label, WeatherKit attribution check, app icon check, screenshots, new README, TestFlight build. Stop and ask Miguel before submitting for review.
+
+## Design notes
+
+Direction: dark-first, map-first, calm and data-clear, with Liquid Glass panels over the map. Also works in light mode.
+
+- **Colour**: keep the existing green accent (`AccentColor`: #34BA3C light, #4CD954 dark) for the route and primary actions. Dark background near-black (#0A0B0D) where the map is not shown. Status colours only for meaning (for example heart-rate zones).
+- **Type**: SF Pro, large bold numbers with tabular (monospaced) digits for time, distance and pace; small uppercase labels above values.
+- **Island pill** (from the Island Navigator reference): a black or glass capsule at the top of the active screen. Compact: time and distance. Tap: it springs open with a slight bounce into a wide rounded panel with the full stats, then folds back on tap or after a few seconds. A thin accent progress arc can run inside the pill (for example toward a distance goal, later). Respect Reduce Motion (no bounce, simple fade).
+- **Cards** (from the Tesar reference): clear stat cards with one large number, a unit, and a short label. Group related stats; no dense tables.
+- **Map**: muted map style, route as a glowing accent line, current position as a clear dot. Follow mode with a re-centre button.
+- **Glass**: use the system Liquid Glass (`.glassEffect`, `GlassEffectContainer`) for floating controls and panels over the map. Do not stack glass on glass.
+- **Motion**: spring animations, short and purposeful. Haptics on Start, Pause and Finish.
+- **One hand**: primary controls in the bottom third; targets at least 44 pt.
+
+References: see `docs/design/references.md`. Miguel may add more screenshots to `docs/design/` later; check that folder before each design phase.
+
+## Open items
+
+- Four X posts and one YouTube video in the reference list could not be opened from the planning chat. Miguel will add screenshots or notes.
+- Where to host the privacy policy page (suggestion: GitHub Pages from this repo).
+- Photos on the route: planned for a later version.
