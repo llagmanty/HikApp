@@ -15,6 +15,9 @@ struct ActiveHikeView: View {
     @State private var sessionFinished = false
     @State private var pauseToggles = 0
     @State private var finishCount = 0
+    /// Shown under the state while Stop is held, or briefly after a tap that was too short.
+    @State private var finishHint: String?
+    @State private var hintTask: Task<Void, Never>?
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
     @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
 
@@ -101,19 +104,33 @@ struct ActiveHikeView: View {
                     Text(paused ? "Paused" : "Recording")
                         .font(.headline.weight(.regular))
                         .foregroundStyle(paused ? Palette.caution : Palette.primary)
-                    if let start = recorder.startDate {
+                    if let finishHint {
+                        Text(finishHint)
+                            .font(.footnote)
+                            .foregroundStyle(Palette.alert)
+                            .lineLimit(1)
+                            .transition(.opacity)
+                    } else if let start = recorder.startDate {
                         Text("Since \(start.formatted(date: .omitted, time: .shortened))")
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(Palette.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                            .transition(.opacity)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: finishHint)
 
                 Spacer(minLength: 8)
 
-                HoldToFinishButton(action: finishSession)
-                    .frame(width: 150)
+                HoldToFinishButton(
+                    onHoldChange: { holding in
+                        hintTask?.cancel()
+                        finishHint = holding ? "Keep holding to finish" : nil
+                    },
+                    onReleasedEarly: { showFinishHint() },
+                    action: finishSession
+                )
             }
 
             ElevationProfileChart(
@@ -123,9 +140,30 @@ struct ActiveHikeView: View {
             )
         }
         .padding(16)
-        .surface(Palette.panel, radius: 26)
+        .background {
+            // See-through: the map shows through a blur, tinted with the palette.
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(.ultraThinMaterial)
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(Palette.glassTint)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(Palette.hairline, lineWidth: 1)
+        )
         .padding(.horizontal, 12)
         .padding(.bottom, 8)
+    }
+
+    /// A short tap on Stop explains that it has to be held.
+    private func showFinishHint() {
+        hintTask?.cancel()
+        finishHint = "Hold the stop button to finish"
+        hintTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            finishHint = nil
+        }
     }
 
     // MARK: - Session lifecycle

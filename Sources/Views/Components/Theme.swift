@@ -45,6 +45,8 @@ enum Palette {
     static let card = Color(dynamic(dark: 0x13211F, light: 0xF6F6E9))
     /// Panels floating over a map.
     static let panel = Color(dynamic(dark: 0x0B1514, light: 0xEDEED7, darkAlpha: 0.92, lightAlpha: 0.94))
+    /// Tint laid over a blur, so see-through panels keep the palette's colour.
+    static let glassTint = Color(dynamic(dark: 0x0B1514, light: 0xEDEED7, darkAlpha: 0.42, lightAlpha: 0.38))
     /// Hairline edge of cards and panels.
     static let hairline = Color(dynamic(dark: 0xFFFFFF, light: 0x748E7C, darkAlpha: 0.08, lightAlpha: 0.22))
     static let primary = Color(dynamic(dark: 0xEDEED7, light: 0x1D3228))
