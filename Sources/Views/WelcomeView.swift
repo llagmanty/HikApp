@@ -121,19 +121,16 @@ struct WelcomeView: View {
         .allowsHitTesting(false)
     }
 
-    /// Where the view is: a glass capsule with a lime pin, the sight and the city.
+    /// Where the view is: a glass capsule with a lime pin and the city.
     private var landmarkTag: some View {
         HStack(spacing: 7) {
             Image(systemName: "mappin.and.ellipse")
                 .font(.footnote)
                 .foregroundStyle(Palette.lime)
                 .shadow(color: Palette.lime.opacity(0.7), radius: 4)
-            Text(landmark.name)
+            Text(landmark.city)
                 .font(.subheadline)
                 .foregroundStyle(Palette.primary)
-            Text(landmark.city)
-                .font(.subheadline.italic())
-                .foregroundStyle(Palette.secondary)
         }
         .padding(.horizontal, 14)
         .frame(height: 34)
@@ -143,18 +140,9 @@ struct WelcomeView: View {
 
     private var hero: some View {
         VStack(spacing: 18) {
-            if firstLaunch {
-                Image(systemName: "figure.hiking")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(Palette.lime)
-                    .shadow(color: Palette.lime.opacity(0.6), radius: 10)
-                    .frame(width: 80, height: 80)
-                    .glassSurface(radius: 40)
-                    .overlay(Circle().strokeBorder(Palette.lime.opacity(0.35), lineWidth: 1).padding(5))
-                    .scaleEffect(appeared ? 1 : 0.8)
-                    .opacity(appeared ? 1 : 0)
-                    .accessibilityHidden(true)
-            }
+            WalkingBadge()
+                .scaleEffect(appeared ? 1 : 0.8)
+                .opacity(appeared ? 1 : 0)
 
             VStack(spacing: 8) {
                 Text("HikApp")
@@ -226,6 +214,59 @@ struct WelcomeView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The app's hiker in a round glass badge, walking: a small bob and sway with each step while the
+/// ground slides back under the boots. With Reduce Motion the hiker stands still.
+private struct WalkingBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Steps per second, an easy hiking pace.
+    private let cadence = 1.8
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            let step = reduceMotion ? 0 : time * cadence
+            // Up at mid-stride, down as each foot lands.
+            let lift = abs(sin(step * .pi))
+            ZStack {
+                Ground(offset: reduceMotion ? 0 : time * 16)
+                Image(systemName: "figure.hiking")
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(Palette.lime)
+                    .shadow(color: Palette.lime.opacity(0.6), radius: 10)
+                    .rotationEffect(.degrees(sin(step * .pi) * 4), anchor: .bottom)
+                    .offset(y: -4 - lift * 3)
+            }
+            .frame(width: 80, height: 80)
+            .clipShape(Circle())
+        }
+        .glassSurface(radius: 40)
+        .overlay(Circle().strokeBorder(Palette.lime.opacity(0.35), lineWidth: 1).padding(5))
+        .accessibilityHidden(true)
+    }
+
+    /// A dashed path that slides to the left, fading out at the badge's edges.
+    private struct Ground: View {
+        let offset: Double
+
+        var body: some View {
+            Canvas { context, size in
+                let y = size.height * 0.71
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: y))
+                line.addLine(to: CGPoint(x: size.width, y: y))
+                context.stroke(line, with: .color(Palette.lime.opacity(0.55)),
+                               style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 6],
+                                                  dashPhase: offset.truncatingRemainder(dividingBy: 11)))
+            }
+            .mask(LinearGradient(stops: [
+                .init(color: .clear, location: 0.12), .init(color: .black, location: 0.35),
+                .init(color: .black, location: 0.65), .init(color: .clear, location: 0.88),
+            ], startPoint: .leading, endPoint: .trailing))
+        }
     }
 }
 

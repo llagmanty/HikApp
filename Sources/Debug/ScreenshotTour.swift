@@ -226,6 +226,11 @@ enum ScreenshotTour {
                     capture(to: folder.appendingPathComponent("\(step.name)-\(style == .dark ? "dark" : "light").png"))
                 }
                 setStyle(.unspecified)
+                if step.name == "01-first-launch" {
+                    let frames = folder.appendingPathComponent("walk")
+                    try? FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
+                    await captureFrames(count: 30, every: 0.05, to: frames)
+                }
             }
             recorder.discard()
             TourDriver.shared.showActiveSession = false
@@ -278,6 +283,25 @@ enum ScreenshotTour {
 
     private static func setStyle(_ style: UIUserInterfaceStyle) {
         windows.forEach { $0.overrideUserInterfaceStyle = style }
+    }
+
+    /// Quick frames of the middle of the screen, for a short clip of an animation.
+    /// Each file name carries its time in milliseconds since the first frame.
+    static func captureFrames(count: Int, every interval: Double, to folder: URL) async {
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return }
+        let rect = CGRect(x: 0, y: window.bounds.height * 0.42, width: window.bounds.width, height: window.bounds.height * 0.34)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let start = Date()
+        for index in 0..<count {
+            let elapsed = Int(Date().timeIntervalSince(start) * 1_000)
+            let image = UIGraphicsImageRenderer(size: rect.size, format: format).image { _ in
+                _ = window.drawHierarchy(in: window.bounds.offsetBy(dx: 0, dy: -rect.minY), afterScreenUpdates: true)
+            }
+            let name = String(format: "frame-%02d-%05d.jpg", index, elapsed)
+            try? image.jpegData(compressionQuality: 0.9)?.write(to: folder.appendingPathComponent(name))
+            try? await Task.sleep(for: .seconds(interval))
+        }
     }
 
     private static func capture(to url: URL) {
