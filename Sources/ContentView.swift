@@ -4,25 +4,24 @@ import SwiftUI
 struct ContentView: View {
     @Environment(SessionRecorder.self) private var recorder
     @Environment(\.modelContext) private var context
-    /// The welcome screen appears on first launch only (HIG: no splash screen on every launch).
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
-    @State private var showWelcome = !UserDefaults.standard.bool(forKey: "hasSeenWelcome")
-
-    private var tourWelcome: Bool {
-        #if DEBUG && targetEnvironment(simulator)
-        TourDriver.shared.showWelcome
-        #else
-        false
-        #endif
-    }
+    /// The start screen shows on every launch: the full welcome the first time, then a short version
+    /// (Miguel's decision, in place of the HIG's no-splash advice). Not while a session is recording.
+    @State private var showStart = true
+    private let firstLaunch = !UserDefaults.standard.bool(forKey: "hasSeenWelcome")
+    /// The landmark near where the app was last used, or the CN Tower.
+    private let landmark = Landmark.pick(near: Landmark.lastPlace())
 
     var body: some View {
         Group {
-            if showWelcome || tourWelcome {
-                WelcomeView {
+            if let tour = tourStart {
+                WelcomeView(landmark: tour.landmark, firstLaunch: tour.firstLaunch) { }
+                    .id(tour.landmark.name + String(tour.firstLaunch))
+            } else if showStart && !recorder.isActive {
+                WelcomeView(landmark: landmark, firstLaunch: firstLaunch) {
                     hasSeenWelcome = true
                     withAnimation(.easeInOut(duration: 0.5)) {
-                        showWelcome = false
+                        showStart = false
                     }
                 }
             } else {
@@ -32,6 +31,15 @@ struct ContentView: View {
         .tint(Palette.accent)
         #if DEBUG && targetEnvironment(simulator)
         .task { ScreenshotTour.runIfRequested(recorder: recorder, context: context) }
+        #endif
+    }
+
+    private var tourStart: (landmark: Landmark, firstLaunch: Bool)? {
+        #if DEBUG && targetEnvironment(simulator)
+        let driver = TourDriver.shared
+        return driver.showWelcome ? (driver.welcomeLandmark, driver.welcomeFirstLaunch) : nil
+        #else
+        return nil
         #endif
     }
 }

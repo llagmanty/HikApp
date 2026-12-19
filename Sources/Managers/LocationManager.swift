@@ -39,6 +39,8 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         guard let loc = locations.last, loc.horizontalAccuracy >= 0 else { return }
         MainActor.assumeIsolated {
             currentLocation = loc
+            // For the start screen's landmark next time; rounded to about 1 km, kept on this phone.
+            Landmark.rememberLastPlace(loc)
         }
     }
 

@@ -25,8 +25,10 @@ final class TourDriver {
     /// Shows sample weather (the simulator can't reach WeatherKit).
     var sampleWeather = false
     var scrollStatsToEnd = false
-    /// Shows the first-launch welcome screen, held open.
+    /// Shows the start screen, held open, for this landmark.
     var showWelcome = false
+    var welcomeLandmark: Landmark = .cnTower
+    var welcomeFirstLaunch = true
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -156,10 +158,19 @@ enum ScreenshotTour {
         },
     ]
 
-    /// The first-launch welcome screen.
+    /// The start screen: first launch at the CN Tower, then later launches near New York and Paris.
     static let welcomeSteps: [Step] = [
-        Step(name: "01-welcome", wait: 2.5) { _, _ in
+        Step(name: "01-first-launch", wait: 9) { _, _ in
+            TourDriver.shared.welcomeLandmark = .cnTower
+            TourDriver.shared.welcomeFirstLaunch = true
             TourDriver.shared.showWelcome = true
+        },
+        Step(name: "02-later-brooklyn", wait: 9) { _, _ in
+            TourDriver.shared.welcomeLandmark = Landmark.pick(near: CLLocation(latitude: 40.68, longitude: -73.94))
+            TourDriver.shared.welcomeFirstLaunch = false
+        },
+        Step(name: "03-later-versailles", wait: 9) { _, _ in
+            TourDriver.shared.welcomeLandmark = Landmark.pick(near: CLLocation(latitude: 48.80, longitude: 2.13))
         },
     ]
 
@@ -230,6 +241,8 @@ enum ScreenshotTour {
             TourDriver.shared.finishActiveSession = false
             TourDriver.shared.scrollStatsToEnd = false
             TourDriver.shared.showWelcome = false
+            TourDriver.shared.welcomeLandmark = .cnTower
+            TourDriver.shared.welcomeFirstLaunch = true
             UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []

@@ -1,13 +1,22 @@
+import MapKit
 import SwiftUI
 
-/// The first-launch screen, in the app's dashboard style: topography, a round glass badge, a light title
-/// with an italic line in lime, a trail that draws itself as the timer, and a glass panel of promises.
+/// The start screen: a slow 3D satellite orbit of the best-known sight in the biggest city near where
+/// the app was last used (the CN Tower on first launch), with the title, a trail that fills in lime as
+/// the timer, and on first launch a glass panel of promises.
+///
+/// It sits over satellite imagery, so it uses the dark palette in light and dark mode, like every
+/// other overlay on the satellite map.
 struct WelcomeView: View {
+    let landmark: Landmark
+    /// First launch: the full welcome with the promises. Later launches: a short start screen.
+    let firstLaunch: Bool
     let onFinish: () -> Void
 
-    private let duration: Double = 4
+    private var duration: Double { firstLaunch ? 4 : 3 }
     @State private var start = Date()
     @State private var appeared = false
+    @State private var camera: MapCameraPosition = .automatic
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The tour pins the trail part-way and keeps the screen open.
@@ -21,19 +30,25 @@ struct WelcomeView: View {
 
     var body: some View {
         ZStack {
-            TopoBackground(opacity: 1)
-            glow
+            Palette.background.ignoresSafeArea()
+            landmarkMap
+            shade
             VStack(spacing: 0) {
-                EyebrowLabel("Hike and walk tracker")
-                    .padding(.top, 72)
-                    .opacity(appeared ? 1 : 0)
+                VStack(spacing: 12) {
+                    EyebrowLabel(firstLaunch ? "Hike and walk tracker" : "Welcome back")
+                    landmarkTag
+                }
+                .padding(.top, 70)
+                .opacity(appeared ? 1 : 0)
                 Spacer()
                 hero
-                Spacer()
+                    .padding(.bottom, 26)
                 trail
-                    .padding(.bottom, 22)
-                promises
-                    .padding(.horizontal, 16)
+                    .padding(.bottom, firstLaunch ? 20 : 8)
+                if firstLaunch {
+                    promises
+                        .padding(.horizontal, 16)
+                }
                 Text("Tap anywhere to continue")
                     .font(.footnote.italic())
                     .foregroundStyle(Palette.secondary)
@@ -42,13 +57,20 @@ struct WelcomeView: View {
             }
         }
         .ignoresSafeArea()
+        .environment(\.colorScheme, .dark)
         .contentShape(Rectangle())
         .onTapGesture { onFinish() }
         .accessibilityAction(named: "Continue") { onFinish() }
         .onAppear {
             start = Date()
+            camera = .camera(orbit(heading: -15))
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.8, bounce: 0.2)) {
                 appeared = true
+            }
+            guard !reduceMotion else { return }
+            // A slow turn around the landmark, 1° a second.
+            withAnimation(.linear(duration: 30)) {
+                camera = .camera(orbit(heading: 15))
             }
         }
         .task {
@@ -61,36 +83,89 @@ struct WelcomeView: View {
 
     // MARK: - Layers
 
-    /// A faint lime light behind the badge, like the glow under the reference's live cards.
-    private var glow: some View {
-        RadialGradient(colors: [Palette.lime.opacity(0.14), .clear], center: UnitPoint(x: 0.5, y: 0.4),
-                       startRadius: 0, endRadius: 260)
+    /// The camera looks at a point a little in front of the landmark, so the landmark stands in the
+    /// open upper half of the screen, above the title.
+    private func orbit(heading: Double) -> MapCamera {
+        let back = landmark.distance * 0.16
+        let bearing = (heading + 180) * .pi / 180
+        let latitude = landmark.latitude + back * cos(bearing) / 111_320
+        let longitude = landmark.longitude + back * sin(bearing) / (111_320 * cos(landmark.latitude * .pi / 180))
+        return MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                         distance: landmark.distance, heading: heading, pitch: 65)
+    }
+
+    private var landmarkMap: some View {
+        Map(position: $camera, interactionModes: [])
+            .mapStyle(.imagery(elevation: .realistic))
+            .mapControls { MapCompass().mapControlVisibility(.hidden) }
             .ignoresSafeArea()
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    private var hero: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "figure.hiking")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Palette.lime)
-                .shadow(color: Palette.lime.opacity(0.6), radius: 10)
-                .frame(width: 104, height: 104)
-                .glassSurface(radius: 52)
-                .overlay(Circle().strokeBorder(Palette.lime.opacity(0.35), lineWidth: 1).padding(6))
-                .scaleEffect(appeared ? 1 : 0.8)
-                .opacity(appeared ? 1 : 0)
-                .accessibilityHidden(true)
+    /// Darkens the sky and the ground behind the text, and leaves the landmark clear in the middle.
+    private var shade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [Palette.background.opacity(0.75), Palette.background.opacity(0)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 240)
+            Spacer()
+            LinearGradient(stops: [
+                .init(color: Palette.background.opacity(0), location: 0),
+                .init(color: Palette.background.opacity(0.7), location: 0.35),
+                .init(color: Palette.background.opacity(0.94), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+                .frame(height: firstLaunch ? 560 : 440)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
 
-            VStack(spacing: 10) {
+    /// Where the view is: a glass capsule with a lime pin, the sight and the city.
+    private var landmarkTag: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "mappin.and.ellipse")
+                .font(.footnote)
+                .foregroundStyle(Palette.lime)
+                .shadow(color: Palette.lime.opacity(0.7), radius: 4)
+            Text(landmark.name)
+                .font(.subheadline)
+                .foregroundStyle(Palette.primary)
+            Text(landmark.city)
+                .font(.subheadline.italic())
+                .foregroundStyle(Palette.secondary)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .glassSurface(radius: 17)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var hero: some View {
+        VStack(spacing: 18) {
+            if firstLaunch {
+                Image(systemName: "figure.hiking")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(Palette.lime)
+                    .shadow(color: Palette.lime.opacity(0.6), radius: 10)
+                    .frame(width: 80, height: 80)
+                    .glassSurface(radius: 40)
+                    .overlay(Circle().strokeBorder(Palette.lime.opacity(0.35), lineWidth: 1).padding(5))
+                    .scaleEffect(appeared ? 1 : 0.8)
+                    .opacity(appeared ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+
+            VStack(spacing: 8) {
                 Text("HikApp")
-                    .font(.system(size: 52, weight: .light))
+                    .font(.system(size: 50, weight: .light))
                     .foregroundStyle(Palette.primary)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(Text("Track your hike. ").foregroundStyle(Palette.secondary))\(Text("Leave no trace.").italic().foregroundStyle(Palette.lime))")
                     .font(.title3)
                     .multilineTextAlignment(.center)
             }
+            .shadow(color: .black.opacity(0.35), radius: 8)
             .offset(y: appeared ? 0 : 12)
             .opacity(appeared ? 1 : 0)
         }
@@ -104,7 +179,7 @@ struct WelcomeView: View {
             let progress = pinnedProgress ?? min(1, max(0, elapsed / duration))
             TrailProfile(progress: reduceMotion ? 1 : progress)
         }
-        .frame(height: 64)
+        .frame(height: 56)
         .padding(.horizontal, 24)
         .opacity(appeared ? 1 : 0)
         .accessibilityHidden(true)
@@ -222,5 +297,5 @@ private struct TrailProfile: View {
 }
 
 #Preview {
-    WelcomeView { }
+    WelcomeView(landmark: .cnTower, firstLaunch: true) { }
 }

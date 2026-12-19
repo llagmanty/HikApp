@@ -22,6 +22,7 @@
 		HH0300000000000000000011 /* ElevationProfileChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0300000000000000000001 /* ElevationProfileChart.swift */; };
 		AA000000000000000000002D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001D /* Assets.xcassets */; };
 		AA000000000000000000002E /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001E /* WelcomeView.swift */; };
+		KK0100000000000000000011 /* Landmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0100000000000000000001 /* Landmark.swift */; };
 		AA000000000000000000002F /* HomeMapBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001F /* HomeMapBackground.swift */; };
 		AA0000000000000000000041 /* WalkingFigureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000040 /* WalkingFigureView.swift */; };
 		AA0000000000000000000043 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000042 /* HealthKitManager.swift */; };
@@ -47,6 +48,7 @@
 		GG0100000000000000000011 /* StatsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0100000000000000000001 /* StatsCalculator.swift */; };
 		GG0200000000000000000011 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0200000000000000000001 /* StatsView.swift */; };
 		GG0300000000000000000011 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0300000000000000000001 /* StatsTests.swift */; };
+		KK0200000000000000000011 /* LandmarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0200000000000000000001 /* LandmarkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,6 +79,7 @@
 		HH0300000000000000000001 /* ElevationProfileChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElevationProfileChart.swift; sourceTree = "<group>"; };
 		AA000000000000000000001D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA000000000000000000001E /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		KK0100000000000000000001 /* Landmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Landmark.swift; sourceTree = "<group>"; };
 		AA000000000000000000001F /* HomeMapBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMapBackground.swift; sourceTree = "<group>"; };
 		AA0000000000000000000040 /* WalkingFigureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkingFigureView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000042 /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
@@ -104,6 +107,7 @@
 		GG0100000000000000000001 /* StatsCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsCalculator.swift; sourceTree = "<group>"; };
 		GG0200000000000000000001 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		GG0300000000000000000001 /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
+		KK0200000000000000000001 /* LandmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarkTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -193,6 +197,7 @@
 			isa = PBXGroup;
 			children = (
 				AA000000000000000000001E /* WelcomeView.swift */,
+				KK0100000000000000000001 /* Landmark.swift */,
 				AA0000000000000000000016 /* HomeView.swift */,
 				AA0000000000000000000017 /* ActiveHikeView.swift */,
 				AA0000000000000000000018 /* SummaryView.swift */,
@@ -290,6 +295,7 @@
 				EE0400000000000000000001 /* HistoryTests.swift */,
 				FF0400000000000000000001 /* HealthTests.swift */,
 				GG0300000000000000000001 /* StatsTests.swift */,
+				KK0200000000000000000001 /* LandmarkTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -410,6 +416,7 @@
 				HH0200000000000000000011 /* IslandPill.swift in Sources */,
 				HH0300000000000000000011 /* ElevationProfileChart.swift in Sources */,
 				AA000000000000000000002E /* WelcomeView.swift in Sources */,
+				KK0100000000000000000011 /* Landmark.swift in Sources */,
 				AA000000000000000000002F /* HomeMapBackground.swift in Sources */,
 				AA0000000000000000000041 /* WalkingFigureView.swift in Sources */,
 				CC0000000000000000000011 /* ScreenshotTour.swift in Sources */,
@@ -439,6 +446,7 @@
 				EE0400000000000000000011 /* HistoryTests.swift in Sources */,
 				FF0400000000000000000011 /* HealthTests.swift in Sources */,
 				GG0300000000000000000011 /* StatsTests.swift in Sources */,
+				KK0200000000000000000011 /* LandmarkTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
