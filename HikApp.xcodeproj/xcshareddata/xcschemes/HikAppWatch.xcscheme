@@ -28,8 +28,6 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
       shouldAutocreateTestPlan = "YES">
-      <Testables>
-      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
@@ -48,10 +46,12 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "WW0000000000000000000005"
             BuildableName = "HikAppWatch.app"
-            BlueprintName = "HikAppWatch"
             ReferencedContainer = "container:HikApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <MetalAPIValidationSettings
+         isEnabled = "No">
+      </MetalAPIValidationSettings>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -65,7 +65,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "WW0000000000000000000005"
             BuildableName = "HikAppWatch.app"
-            BlueprintName = "HikAppWatch"
             ReferencedContainer = "container:HikApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

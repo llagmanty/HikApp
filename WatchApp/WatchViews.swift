@@ -106,17 +106,26 @@ struct WatchMetricsView: View {
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 metric(value: workout.distance.formattedDistance(workout.units), label: "Distance")
-                HStack(spacing: 14) {
-                    small(icon: "heart.fill", tint: WatchPalette.alert,
-                          value: workout.heartRate.map { "\(Int($0.rounded()))" } ?? "–", unit: "bpm")
-                    small(icon: "flame.fill", tint: WatchPalette.caution,
-                          value: "\(Int(workout.activeCalories.rounded()))", unit: "kcal")
+                // Side by side when they fit, otherwise one under the other.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { heart; calories }
+                    VStack(alignment: .leading, spacing: 2) { heart; calories }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 4)
         }
         .background(WatchPalette.background.ignoresSafeArea())
+    }
+
+    private var heart: some View {
+        small(icon: "heart.fill", tint: WatchPalette.alert,
+              value: workout.heartRate.map { "\(Int($0.rounded()))" } ?? "–", unit: "bpm")
+    }
+
+    private var calories: some View {
+        small(icon: "flame.fill", tint: WatchPalette.caution,
+              value: "\(Int(workout.activeCalories.rounded()))", unit: "kcal")
     }
 
     private func metric(value: String, label: String) -> some View {
@@ -140,6 +149,8 @@ struct WatchMetricsView: View {
                 .font(.system(size: 20, weight: .light))
                 .monospacedDigit()
                 .foregroundStyle(WatchPalette.primary)
+                .lineLimit(1)
+                .fixedSize()
             Text(unit)
                 .font(.caption2.italic())
                 .foregroundStyle(WatchPalette.secondary)
@@ -190,37 +201,46 @@ struct WatchFinishedView: View {
     @Environment(WorkoutManager.self) private var workout
 
     var body: some View {
-        let end = workout.endDate ?? .now
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                WatchStatusChip(text: "Finished", color: WatchPalette.lime)
-                Text(workout.elapsed(at: end).formattedDuration)
-                    .font(.system(size: 34, weight: .light))
-                    .monospacedDigit()
-                    .foregroundStyle(WatchPalette.primary)
-                Text(workout.distance.formattedDistance(workout.units))
-                    .font(.system(size: 22, weight: .light))
-                    .foregroundStyle(WatchPalette.primary)
-                Text(message)
-                    .font(.caption2.italic())
-                    .foregroundStyle(WatchPalette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    workout.reset()
-                } label: {
-                    Text("Done")
-                        .font(.headline)
-                        .foregroundStyle(WatchPalette.background)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 40)
-                        .background(WatchPalette.primary, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 4)
-            }
-            .padding(.horizontal, 4)
+            WatchFinishedContent()
         }
         .background(WatchPalette.background.ignoresSafeArea())
+    }
+}
+
+/// The finish screen's content, also drawn on its own for screenshots.
+struct WatchFinishedContent: View {
+    @Environment(WorkoutManager.self) private var workout
+
+    var body: some View {
+        let end = workout.endDate ?? .now
+        VStack(alignment: .leading, spacing: 8) {
+            WatchStatusChip(text: "Finished", color: WatchPalette.lime)
+            Text(workout.elapsed(at: end).formattedDuration)
+                .font(.system(size: 34, weight: .light))
+                .monospacedDigit()
+                .foregroundStyle(WatchPalette.primary)
+            Text(workout.distance.formattedDistance(workout.units))
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(WatchPalette.primary)
+            Text(message)
+                .font(.caption2.italic())
+                .foregroundStyle(WatchPalette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                workout.reset()
+            } label: {
+                Text("Done")
+                    .font(.headline)
+                    .foregroundStyle(WatchPalette.background)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(WatchPalette.primary, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        .padding(.horizontal, 4)
     }
 
     private var message: String {

@@ -22,9 +22,13 @@ enum WatchScreenshots {
         let size = device.screenBounds.size
 
         func save<V: View>(_ view: V, manager: WorkoutManager, as file: String) {
+            // Roughly the Watch's safe area: room for the clock at the top and the rounded corners.
             let content = view
                 .environment(manager)
-                .frame(width: size.width, height: size.height)
+                .padding(.top, 34)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                .frame(width: size.width, height: size.height, alignment: .top)
                 .background(WatchPalette.background)
             let renderer = ImageRenderer(content: content)
             renderer.scale = device.screenScale
@@ -48,12 +52,12 @@ enum WatchScreenshots {
 
         let finished = WorkoutManager()
         finished.preview(phase: .ended, elapsed: 3_725, distance: 5_530, heartRate: nil, calories: 402)
-        save(WatchFinishedView(), manager: finished, as: "06-finished.png")
+        save(WatchFinishedContent(), manager: finished, as: "06-finished.png")
 
         let alone = WorkoutManager()
         alone.preview(phase: .ended, elapsed: 3_725, distance: 5_530, heartRate: nil, calories: 402,
                       mirrored: false, saved: true)
-        save(WatchFinishedView(), manager: alone, as: "07-finished-alone.png")
+        save(WatchFinishedContent(), manager: alone, as: "07-finished-alone.png")
 
         try? Data("done".utf8).write(to: folder.appendingPathComponent("DONE"))
     }
