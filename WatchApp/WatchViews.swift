@@ -27,29 +27,22 @@ struct WatchStartView: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            Spacer(minLength: 0)
             Image(systemName: "figure.hiking")
-                .font(.system(size: 26, weight: .light))
+                .font(.system(size: 34, weight: .light))
                 .foregroundStyle(WatchPalette.lime)
                 .shadow(color: WatchPalette.lime.opacity(0.6), radius: 8)
-                .frame(width: 56, height: 56)
+                .frame(width: 76, height: 76)
                 .background(WatchPalette.card, in: Circle())
-                .overlay(Circle().strokeBorder(WatchPalette.lime.opacity(0.35), lineWidth: 1).padding(3))
-                .accessibilityHidden(true)
-            Text("HikApp")
-                .font(.system(size: 22, weight: .light))
-                .foregroundStyle(WatchPalette.primary)
+                .overlay(Circle().strokeBorder(WatchPalette.lime.opacity(0.35), lineWidth: 1).padding(4))
+                .accessibilityLabel("HikApp")
             if let problem = workout.problem {
                 Text(problem)
                     .font(.caption2)
                     .foregroundStyle(WatchPalette.caution)
                     .multilineTextAlignment(.center)
-            } else {
-                Text("Your iPhone records the route")
-                    .font(.caption2.italic())
-                    .foregroundStyle(WatchPalette.secondary)
-                    .multilineTextAlignment(.center)
             }
-            Spacer(minLength: 2)
+            Spacer(minLength: 0)
             Button {
                 Task { await workout.start() }
             } label: {
