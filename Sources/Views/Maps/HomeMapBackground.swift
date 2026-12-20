@@ -15,7 +15,7 @@ struct HomeMapBackground: UIViewRepresentable {
     var style: MapStyleSetting = .satellite
     @Binding var isFollowing: Bool
     var focus: MKMapItem?
-    /// Trails downloaded from open data, drawn as dashed lines.
+    /// Trails downloaded from open data, drawn as thin glowing lines.
     var savedTrails: [SavedTrail] = []
     /// A downloaded trail to fly to and fit on screen.
     var focusTrail: SavedTrail?
