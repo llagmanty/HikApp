@@ -17,7 +17,7 @@ You are building HikApp v2 for Miguel Serna: a private hike and walk tracker for
 
 - No login, accounts, analytics, crash reporters, ads or third-party SDKs. No Swift packages unless Miguel approves.
 - No iCloud or CloudKit. Data stays on the device.
-- The only network call is WeatherKit.
+- Network calls go only to Apple: WeatherKit, and Apple Maps' nearby search and place cards for trails and parks (approved by Miguel, Dec 20 2026).
 - Health access only with permission; read heart rate and active calories, save workouts with routes.
 - Never weaken these rules to make something easier. If a feature seems to need it, stop and ask.
 

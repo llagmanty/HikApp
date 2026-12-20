@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import MapKit
 import CoreLocation
 
 struct HomeView: View {
@@ -16,6 +17,11 @@ struct HomeView: View {
     @State private var showingStats = false
     /// The map follows you until you move it; Re-centre brings it back.
     @State private var mapFollowing = true
+    /// Trails and parks from Apple Maps: the Nearby list, the place the map flies to, and the place
+    /// whose Apple Maps card is open.
+    @State private var showingNearby = false
+    @State private var focusPlace: MKMapItem?
+    @State private var selectedPlace: MKMapItem?
     @Environment(\.modelContext) private var context
     @Query(sort: \Session.startDate, order: .reverse) private var sessions: [Session]
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
@@ -26,7 +32,9 @@ struct HomeView: View {
         ZStack(alignment: .bottom) {
             // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
             HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle,
-                              isFollowing: $mapFollowing)
+                              isFollowing: $mapFollowing, focus: focusPlace) { place in
+                selectedPlace = place
+            }
                 .ignoresSafeArea()
                 .accessibilityLabel("Map around you")
                 .accessibilityHint("Drag to move, pinch to zoom, turn with two fingers, or drag up and down with two fingers to tilt.")
@@ -110,9 +118,26 @@ struct HomeView: View {
             StatsView()
                 .modelContext(context)
         }
+        .sheet(isPresented: $showingNearby) {
+            NearbyTrailsView(center: locationManager.currentLocation?.coordinate) { place in
+                mapFollowing = false
+                focusPlace = place
+                // Apple's card for it, once the list has slid away.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    selectedPlace = place
+                }
+            }
+        }
+        // Apple Maps' own card for a trail or park: photos, hours, directions in Maps.
+        .mapItemDetailSheet(item: $selectedPlace, displaysMap: false)
+        .onChange(of: mapFollowing) { _, following in
+            if following { focusPlace = nil }
+        }
         .overlay(alignment: .topLeading) {
             // A rail of small square buttons, as on the Tesar map.
             VStack(spacing: 8) {
+                RailButton(title: "Trails nearby", systemImage: "figure.hiking") { showingNearby = true }
                 RailButton(title: "History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
                 RailButton(title: "Stats", systemImage: "chart.bar") { showingStats = true }
                 RailButton(title: "Settings", systemImage: "gearshape") { showingSettings = true }

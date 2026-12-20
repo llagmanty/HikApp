@@ -25,6 +25,7 @@
 		AA0000000000000000000024 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* LocationManager.swift */; };
 		AA0000000000000000000025 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Formatters.swift */; };
 		AA0000000000000000000026 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* HomeView.swift */; };
+		FF0800000000000000000002 /* NearbyTrailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0800000000000000000001 /* NearbyTrailsView.swift */; };
 		AA0000000000000000000027 /* ActiveHikeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000017 /* ActiveHikeView.swift */; };
 		AA0000000000000000000028 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000018 /* SummaryView.swift */; };
 		AA0000000000000000000029 /* MapViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000019 /* MapViewRepresentable.swift */; };
@@ -117,6 +118,7 @@
 		AA0000000000000000000014 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		FF0800000000000000000001 /* NearbyTrailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyTrailsView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000017 /* ActiveHikeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveHikeView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000018 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000019 /* MapViewRepresentable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapViewRepresentable.swift; sourceTree = "<group>"; };
@@ -280,6 +282,7 @@
 				AA000000000000000000001E /* WelcomeView.swift */,
 				KK0100000000000000000001 /* Landmark.swift */,
 				AA0000000000000000000016 /* HomeView.swift */,
+				FF0800000000000000000001 /* NearbyTrailsView.swift */,
 				AA0000000000000000000017 /* ActiveHikeView.swift */,
 				AA0000000000000000000018 /* SummaryView.swift */,
 				AA0000000000000000000035 /* Maps */,
@@ -537,6 +540,7 @@
 				AA0000000000000000000048 /* WeatherWidget.swift in Sources */,
 				AA0000000000000000000025 /* Formatters.swift in Sources */,
 				AA0000000000000000000026 /* HomeView.swift in Sources */,
+				FF0800000000000000000002 /* NearbyTrailsView.swift in Sources */,
 				AA0000000000000000000027 /* ActiveHikeView.swift in Sources */,
 				AA0000000000000000000028 /* SummaryView.swift in Sources */,
 				AA0000000000000000000029 /* MapViewRepresentable.swift in Sources */,

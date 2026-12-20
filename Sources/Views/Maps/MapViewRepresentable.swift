@@ -276,17 +276,19 @@ extension View {
 /// Standard: the muted map, in the app's light or dark mode.
 /// No places of interest. The route is a pale line with a soft glow, with mono tags for start, finish and each km or mile.
 enum MapLook {
-    static func apply(to map: MKMapView, dark: Bool, style: MapStyleSetting) {
+    /// `pointsOfInterest` is none everywhere except the Home map, which shows trails and parks.
+    static func apply(to map: MKMapView, dark: Bool, style: MapStyleSetting,
+                      pointsOfInterest: MKPointOfInterestFilter = .excludingAll) {
         switch style {
         case .satellite:
             let configuration = MKHybridMapConfiguration(elevationStyle: .realistic)
-            configuration.pointOfInterestFilter = .excludingAll
+            configuration.pointOfInterestFilter = pointsOfInterest
             map.preferredConfiguration = configuration
             // Light labels read best on imagery in either mode.
             map.overrideUserInterfaceStyle = .dark
         case .standard:
             let configuration = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .muted)
-            configuration.pointOfInterestFilter = .excludingAll
+            configuration.pointOfInterestFilter = pointsOfInterest
             map.preferredConfiguration = configuration
             map.overrideUserInterfaceStyle = dark ? .dark : .light
         }

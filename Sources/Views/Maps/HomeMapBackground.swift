@@ -7,10 +7,18 @@ import CoreLocation
 /// turn it or (dragging up and down) to tilt the 3D view. While it follows you it stays centred on
 /// your location; once you move it, it stays where you left it until `isFollowing` is set again,
 /// which flies back to the starting 3D view over your location.
+///
+/// Trails, parks and national parks from Apple Maps show on the map; tapping one gives its map item
+/// (for Apple's place card). `focus` flies the map to a place picked from the Nearby list.
 struct HomeMapBackground: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D?
     var style: MapStyleSetting = .satellite
     @Binding var isFollowing: Bool
+    var focus: MKMapItem?
+    var onSelect: (MKMapItem?) -> Void = { _ in }
+
+    /// The Apple Maps places shown on Home: what someone choosing a hike looks for.
+    static let trailPlaces = MKPointOfInterestFilter(including: [.hiking, .nationalPark, .park])
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -24,6 +32,8 @@ struct HomeMapBackground: UIViewRepresentable {
         map.cameraZoomRange = MKMapView.CameraZoomRange(minCenterCoordinateDistance: 150,
                                                         maxCenterCoordinateDistance: 400_000)
         map.showsCompass = false
+        // Trails and parks on the map can be tapped for their details.
+        map.selectableMapFeatures = [.pointsOfInterest]
         map.setCamera(Self.camera(for: coordinate), animated: false)
 
         // The compass on the right, below the weather: once you've moved the map and turned it away
@@ -47,10 +57,19 @@ struct HomeMapBackground: UIViewRepresentable {
         if coordinator.appliedDark != dark || coordinator.appliedStyle != style {
             coordinator.appliedDark = dark
             coordinator.appliedStyle = style
-            MapLook.apply(to: map, dark: dark, style: style)
+            MapLook.apply(to: map, dark: dark, style: style, pointsOfInterest: Self.trailPlaces)
             MapLook.draw(points: [], on: map, dark: dark, style: style, units: .automatic, finished: false)
         }
         coordinator.compass?.compassVisibility = isFollowing ? .hidden : .adaptive
+        // A place picked from the Nearby list: fly there, tilted, a little closer than the start view.
+        if let focus, focus != coordinator.focused {
+            coordinator.focused = focus
+            let camera = MKMapCamera(lookingAtCenter: focus.location.coordinate, fromDistance: 1_600,
+                                     pitch: 55, heading: map.camera.heading)
+            map.setCamera(camera, animated: true)
+            return
+        }
+        if focus == nil { coordinator.focused = nil }
         // Follows you only until you move the map; Re-centre flies back (to the starting view over
         // Toronto when your location isn't known yet).
         guard isFollowing else { return }
@@ -70,6 +89,7 @@ struct HomeMapBackground: UIViewRepresentable {
         var appliedStyle: MapStyleSetting?
         var wasFollowing = true
         weak var compass: MKCompassButton?
+        var focused: MKMapItem?
 
         init(parent: HomeMapBackground) {
             self.parent = parent
@@ -86,6 +106,16 @@ struct HomeMapBackground: UIViewRepresentable {
             Task { @MainActor [weak self] in
                 guard let self, self.parent.isFollowing else { return }
                 self.parent.isFollowing = false
+            }
+        }
+
+        /// A trail or park tapped on the map: look up its details for Apple's place card.
+        func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
+            guard let feature = annotation as? MKMapFeatureAnnotation else { return }
+            Task { @MainActor [weak self] in
+                let item = try? await MKMapItemRequest(mapFeatureAnnotation: feature).mapItem
+                self?.parent.onSelect(item)
+                mapView.deselectAnnotation(annotation, animated: true)
             }
         }
 
