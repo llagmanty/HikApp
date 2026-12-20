@@ -14,6 +14,8 @@ final class WeatherManager: ObservableObject {
     @Published var windDirection: String?
     /// 0 to 1.
     @Published var humidity: Double?
+    /// The last request failed (no connection, or WeatherKit refused it); it's tried again soon.
+    @Published var failed = false
 
     private let service = WeatherService.shared
     private var lastFetchDate: Date?
@@ -37,6 +39,7 @@ final class WeatherManager: ObservableObject {
         humidity = nil
         lastFetchDate = nil
         lastFetchLocation = nil
+        failed = false
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -52,8 +55,8 @@ final class WeatherManager: ObservableObject {
     #endif
 
     func fetchIfNeeded(for location: CLLocation) async {
-        guard Self.isEnabled else { return }
-        if let lastDate = lastFetchDate,
+        guard Self.isEnabled, !isFetching else { return }
+        if !failed, let lastDate = lastFetchDate,
            let lastLoc = lastFetchLocation,
            Date().timeIntervalSince(lastDate) < 900,
            lastLoc.distance(from: location) < 10_000 {
@@ -77,8 +80,11 @@ final class WeatherManager: ObservableObject {
             humidity = weather.currentWeather.humidity
             lastFetchDate = Date()
             lastFetchLocation = location
+            failed = false
         } catch {
-            // weather is non-critical
+            // Weather is non-critical: the widget shows "Unavailable" and Home tries again.
+            print("HikApp weather: \(error)")
+            failed = true
         }
     }
 }

@@ -12,6 +12,12 @@ struct WeatherWidget: View {
     var humidity: Double?
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
 
+    /// The last request failed; the widget says so and a tap tries again.
+    var failed = false
+    /// No location yet, so nothing to ask for.
+    var waitingForLocation = false
+    var onRetry: () -> Void = {}
+
     var body: some View {
         HStack(spacing: 0) {
             if let temperature {
@@ -30,17 +36,41 @@ struct WeatherWidget: View {
                         Image(systemName: "drop.fill").foregroundStyle(Palette.sky)
                     }
                 }
-            } else if isFetching {
-                ProgressView()
-                    .controlSize(.mini)
-                    .padding(.horizontal, 14)
+            } else {
+                // The same three readings with dashes, so the widget keeps its place and size.
+                reading(value: "--°", label: placeholderStatus) {
+                    if isFetching {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Image(systemName: failed ? "arrow.clockwise" : "cloud")
+                            .foregroundStyle(Palette.secondary)
+                    }
+                }
+                divider
+                reading(value: "-- \(units.resolved() == .imperial ? "mph" : "km/h")", label: "Wind") {
+                    Image(systemName: "wind").foregroundStyle(Palette.lime.opacity(0.5))
+                }
+                divider
+                reading(value: "--%", label: "Humidity") {
+                    Image(systemName: "drop.fill").foregroundStyle(Palette.sky.opacity(0.5))
+                }
             }
         }
         .padding(.horizontal, 4)
         .frame(height: 48)
         .glassSurface(radius: 24)
+        .contentShape(Rectangle())
+        .onTapGesture { if temperature == nil, failed { onRetry() } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Weather")
+        .accessibilityHint(temperature == nil && failed ? "Double-tap to try again" : "")
+    }
+
+    private var placeholderStatus: String {
+        if isFetching { return "Loading" }
+        if failed { return "Tap to retry" }
+        if waitingForLocation { return "Finding you" }
+        return "Now"
     }
 
     private var windText: String? {

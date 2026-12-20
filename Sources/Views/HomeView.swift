@@ -86,13 +86,21 @@ struct HomeView: View {
                 condition: weatherManager.condition,
                 windSpeed: weatherManager.windSpeed,
                 windDirection: weatherManager.windDirection,
-                humidity: weatherManager.humidity
-            )
+                humidity: weatherManager.humidity,
+                failed: weatherManager.failed,
+                waitingForLocation: locationManager.currentLocation == nil
+            ) {
+                // Tap to try again when it couldn't load.
+                guard let loc = locationManager.currentLocation else { return }
+                Task { await weatherManager.fetchIfNeeded(for: loc) }
+            }
             .overMap(mapStyle)
             .padding(.top, 4)
             .padding(.leading, 72)
             .padding(.trailing, 16)
-            .opacity(weatherEnabled && (weatherManager.temperature != nil || weatherManager.isFetching) ? 1 : 0)
+            // Always on Home (Miguel, Dec 20): with readings, or with dashes while they load.
+            // Only the Weather switch in Settings hides it.
+            .opacity(weatherEnabled ? 1 : 0)
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
             guard weatherEnabled else {
@@ -101,6 +109,16 @@ struct HomeView: View {
             }
             guard let loc = locationManager.currentLocation else { return }
             await weatherManager.fetchIfNeeded(for: loc)
+        }
+        // Keeps the readings fresh while Home is open (every 15 minutes), and retries a failed
+        // request after a minute.
+        .task(id: weatherEnabled) {
+            guard weatherEnabled else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard let loc = locationManager.currentLocation else { continue }
+                await weatherManager.fetchIfNeeded(for: loc)
+            }
         }
         .fullScreenCover(isPresented: $showingActiveHike) {
             ActiveHikeView()
