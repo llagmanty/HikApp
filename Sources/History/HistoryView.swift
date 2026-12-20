@@ -8,9 +8,31 @@ struct HistoryView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showDeleteAllConfirm = false
     @State private var path: [Session] = []
+    /// Pushed inside the Hiker Hub: no navigation stack of its own and no Done (the system back
+    /// button returns to the hub).
+    let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        Group {
+            if embedded {
+                page
+            } else {
+                NavigationStack(path: $path) { page }
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.openFirstSession) { _, open in
+            if open, let first = sessions.first { path = [first] }
+        }
+        #endif
+    }
+
+    /// The screen itself: in its own navigation stack as a sheet, or pushed inside the Hiker Hub.
+    @ViewBuilder private var page: some View {
             Group {
                 if sessions.isEmpty {
                     ContentUnavailableView(
@@ -26,8 +48,10 @@ struct HistoryView: View {
             .navigationTitle("History")
             .navigationDestination(for: Session.self) { SessionDetailView(session: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                if !embedded {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Done") { dismiss() }
+                    }
                 }
                 if !sessions.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -49,12 +73,6 @@ struct HistoryView: View {
                 Text("Every saved hike and walk will be removed from HikApp on this iPhone. This can't be undone. Workouts already in Apple Health stay there.")
             }
         }
-        #if DEBUG && targetEnvironment(simulator)
-        .onChange(of: TourDriver.shared.openFirstSession) { _, open in
-            if open, let first = sessions.first { path = [first] }
-        }
-        #endif
-    }
 
     private var list: some View {
         List {

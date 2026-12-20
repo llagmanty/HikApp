@@ -38,6 +38,8 @@ final class TourDriver {
     var showNearby = false
     /// The Hiker Hub, open over Home.
     var showHub = false
+    /// Pushes this screen inside the Hiker Hub (nil: back to the hub).
+    var hubPush: HubDestination?
     /// Opens the trail card for the first Apple Maps result for this search.
     var showPlaceQuery: String?
     var nearbyFilter: String?
@@ -218,6 +220,10 @@ enum ScreenshotTour {
         Step(name: "02-hub", wait: 2) { _, _ in
             TourDriver.shared.showHub = true
         },
+        Step(name: "03-trails", wait: 6) { _, _ in TourDriver.shared.hubPush = .trails },
+        Step(name: "04-history", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .history },
+        Step(name: "05-stats", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .stats },
+        Step(name: "06-settings", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .settings },
     ]
 
     /// Settings, top, with the appearance choice.
@@ -357,6 +363,7 @@ enum ScreenshotTour {
             TourDriver.shared.showNearby = false
             TourDriver.shared.showHub = false
             TourDriver.shared.showPlaceQuery = nil
+            TourDriver.shared.hubPush = nil
             TourDriver.shared.nearbyFilter = nil
             TourDriver.shared.openFirstOpenTrail = false
             TourDriver.shared.downloadOpenTrail = false

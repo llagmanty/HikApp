@@ -9,6 +9,10 @@ import SwiftUI
 /// - Saved: the trails you downloaded, available without a connection.
 struct NearbyTrailsView: View {
     let center: CLLocationCoordinate2D?
+    /// Pushed inside the Hiker Hub: no navigation stack of its own and no Done; picking something
+    /// closes the whole hub with `close`.
+    var embedded = false
+    var close: (() -> Void)? = nil
     let onPick: (MKMapItem) -> Void
     let onShowSaved: (SavedTrail) -> Void
 
@@ -49,29 +53,12 @@ struct NearbyTrailsView: View {
     static let radius: CLLocationDistance = 20_000
 
     var body: some View {
-        NavigationStack(path: $path) {
-            content
-                .topoBackground(opacity: 0.25)
-                .navigationTitle("Nearby")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Done") { dismiss() }
-                    }
-                    ToolbarItem(placement: .principal) {
-                        Picker("Show", selection: $filter) {
-                            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 240)
-                    }
-                }
-                .navigationDestination(for: OpenTrail.self) { trail in
-                    OpenTrailDetailView(trail: trail, center: center, store: store) { saved in
-                        dismiss()
-                        onShowSaved(saved)
-                    }
-                }
+        Group {
+            if embedded {
+                page
+            } else {
+                NavigationStack(path: $path) { page }
+            }
         }
         .task(id: filter) {
             guard filter != .saved else { return }
@@ -92,11 +79,39 @@ struct NearbyTrailsView: View {
         #endif
     }
 
+    /// The screen itself: in its own navigation stack as a sheet, or pushed inside the Hiker Hub.
+    @ViewBuilder private var page: some View {
+            content
+                .topoBackground(opacity: 0.25)
+                .navigationTitle("Trails & Parks")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if !embedded {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Done") { dismiss() }
+                        }
+                    }
+                    ToolbarItem(placement: .principal) {
+                        Picker("Show", selection: $filter) {
+                            ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 240)
+                    }
+                }
+                .navigationDestination(for: OpenTrail.self) { trail in
+                    OpenTrailDetailView(trail: trail, center: center, store: store) { saved in
+                        finish()
+                        onShowSaved(saved)
+                    }
+                }
+        }
+
     @ViewBuilder
     private var content: some View {
         if filter == .saved {
             SavedTrailsList(store: store, units: units) { trail in
-                dismiss()
+                finish()
                 onShowSaved(trail)
             }
         } else if filter == .trails {
@@ -124,7 +139,7 @@ struct NearbyTrailsView: View {
                 case .loaded(let items):
                     ForEach(items, id: \.self) { item in
                         Button {
-                            dismiss()
+                            finish()
                             onPick(item)
                         } label: {
                             TrailRow(item: item, distance: distance(to: item), units: units)
@@ -203,7 +218,7 @@ struct NearbyTrailsView: View {
                 Section {
                     ForEach(items, id: \.self) { item in
                         Button {
-                            dismiss()
+                            finish()
                             onPick(item)
                         } label: {
                             TrailRow(item: item, distance: distance(to: item), units: units)
@@ -217,6 +232,11 @@ struct NearbyTrailsView: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
         }
+    }
+
+    /// Leaves for the map: closes this sheet, or the whole Hiker Hub when pushed inside it.
+    private func finish() {
+        if let close { close() } else { dismiss() }
     }
 
     private func distance(to item: MKMapItem) -> CLLocationDistance? {

@@ -15,9 +15,8 @@ struct HomeView: View {
     @State private var showingHistory = false
     @State private var showingSettings = false
     @State private var showingStats = false
-    /// The Hiker Hub, and the screen chosen in it (opened once the hub has slid away).
+    /// The Hiker Hub: every screen but recording, pushed inside it with a back button.
     @State private var showingHub = false
-    @State private var hubChoice: HubDestination?
     /// The map follows you until you move it; Re-centre brings it back.
     @State private var mapFollowing = true
     /// Trails and parks from Apple Maps: the Nearby list, the place the map flies to, and the place
@@ -139,13 +138,30 @@ struct HomeView: View {
                 SessionArchive.save(session, kind: kind, context: context, health: healthKitManager)
             } onDiscard: {}
         }
-        .sheet(isPresented: $showingHub, onDismiss: openHubChoice) {
+        .sheet(isPresented: $showingHub) {
             let week = StatsCalculator.summary(of: sessions.map(\.stat), period: .week, containing: Date())
             HikerHubView(sessionCount: sessions.count, weekDistance: week.distance.formattedDistance(units),
-                         downloadedTrails: trailStore.trails.count, units: units, mapStyle: mapStyle) { choice in
-                hubChoice = choice
-                showingHub = false
-            }
+                         downloadedTrails: trailStore.trails.count, units: units, mapStyle: mapStyle,
+                         center: nearbyCenter,
+                         onPick: { place in
+                             mapFollowing = false
+                             focusPlace = place
+                             // The trail card, once the hub has slid away.
+                             Task { @MainActor in
+                                 try? await Task.sleep(for: .milliseconds(450))
+                                 selectedPlace = place
+                             }
+                         },
+                         onShowSaved: { trail in
+                             mapFollowing = false
+                             focusPlace = nil
+                             shownTrail = trail
+                         },
+                         onClose: { showingHub = false })
+                .modelContext(context)
+                .environment(recorder)
+                .environmentObject(healthKitManager)
+                .environmentObject(weatherManager)
         }
         .sheet(isPresented: $showingHistory) {
             HistoryView()
@@ -272,18 +288,6 @@ struct HomeView: View {
 
     /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
     /// where data goes), a small bar per day, and Start.
-    /// Opens the screen picked in the Hiker Hub, after the hub has closed (one sheet at a time).
-    private func openHubChoice() {
-        guard let choice = hubChoice else { return }
-        hubChoice = nil
-        switch choice {
-        case .trails: showingNearby = true
-        case .history: showingHistory = true
-        case .stats: showingStats = true
-        case .settings: showingSettings = true
-        }
-    }
-
     /// Where Trails nearby looks: you (or, in the screenshot tour, a set place).
     private var nearbyCenter: CLLocationCoordinate2D? {
         #if DEBUG && targetEnvironment(simulator)

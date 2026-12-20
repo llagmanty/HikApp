@@ -25,10 +25,30 @@ struct StatsView: View {
                                 containing: StatsCalculator.shift(anchor, by: -1, period: period))
     }
 
+    /// Pushed inside the Hiker Hub: no navigation stack of its own and no Done.
+    let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
+
     var body: some View {
+        Group {
+            if embedded {
+                page
+            } else {
+                NavigationStack { page }
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.statsPeriod) { _, value in period = value }
+        #endif
+    }
+
+    /// The screen itself: in its own navigation stack as a sheet, or pushed inside the Hiker Hub.
+    @ViewBuilder private var page: some View {
         let summary = summary
         let previous = previousSummary
-        NavigationStack {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
@@ -57,16 +77,14 @@ struct StatsView: View {
             .navigationTitle("Stats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if !embedded {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .onChange(of: period) { anchor = Date() }
         }
-        #if DEBUG && targetEnvironment(simulator)
-        .onChange(of: TourDriver.shared.statsPeriod) { _, value in period = value }
-        #endif
-    }
 
     // MARK: - Period
 

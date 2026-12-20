@@ -16,9 +16,25 @@ struct SettingsView: View {
     @AppStorage(WeatherManager.enabledKey) private var weatherEnabled = true
     @State private var showDeleteAllConfirm = false
     @State private var deletedCount = 0
+    /// Pushed inside the Hiker Hub: no navigation stack of its own and no Done.
+    let embedded: Bool
+
+    init(embedded: Bool = false) {
+        self.embedded = embedded
+    }
 
     var body: some View {
-        NavigationStack {
+        Group {
+            if embedded {
+                page
+            } else {
+                NavigationStack { page }
+            }
+        }
+    }
+
+    /// The screen itself: in its own navigation stack as a sheet, or pushed inside the Hiker Hub.
+    @ViewBuilder private var page: some View {
             ScrollViewReader { proxy in
                 Form {
                     Group {
@@ -45,8 +61,10 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                if !embedded {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .onChange(of: healthEnabled) { _, isOn in
@@ -67,7 +85,6 @@ struct SettingsView: View {
                 Text("All \(sessions.count) saved hikes and walks, any unfinished session and your downloaded trails will be removed from this iPhone. This can't be undone. Workouts already in Apple Health stay there; you can delete them in the Health app.")
             }
         }
-    }
 
     // MARK: - Sections
 

@@ -1,3 +1,5 @@
+import CoreLocation
+import MapKit
 import SwiftUI
 
 /// Where the hiker button on Home leads (Miguel, Dec 20 2026): every part of the app other than
@@ -6,61 +8,89 @@ enum HubDestination: Hashable {
     case trails, history, stats, settings
 }
 
-/// The Hiker Hub: a short sheet over the map with one large card per part of the app. Each card
-/// says what's there right now, so the hub is useful at a glance and not only a menu. Choosing one
-/// closes the hub and opens that screen as its own sheet, as before.
+/// The Hiker Hub: a sheet over the map with one large card per part of the app. Each card says
+/// what's there right now. Choosing one pushes that screen inside the hub, with the standard back
+/// button ("‹ Hiker Hub") to return, as in Settings and other system apps (Miguel, Dec 20 2026: a
+/// back button on every menu). The sheet grows to full height for a pushed screen and returns to
+/// its short height on the hub. Done, or a swipe down, closes the hub from anywhere.
 struct HikerHubView: View {
     let sessionCount: Int
     let weekDistance: String
     let downloadedTrails: Int
     let units: UnitSystem
     let mapStyle: MapStyleSetting
-    let onChoose: (HubDestination) -> Void
+    /// Where Trails & Parks looks.
+    let center: CLLocationCoordinate2D?
+    /// A trail or park picked in Trails & Parks, and a downloaded trail to show; the hub closes first.
+    let onPick: (MKMapItem) -> Void
+    let onShowSaved: (SavedTrail) -> Void
+    let onClose: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @State private var path = NavigationPath()
+    @State private var detent: PresentationDetent = HikerHubView.hubHeight
+
+    static let hubHeight = PresentationDetent.height(440)
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Hiker Hub")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Palette.primary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Palette.secondary)
-                        .frame(width: 30, height: 30)
-                        .background(Palette.secondary.opacity(0.14), in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+        NavigationStack(path: $path) {
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    HubCard(title: "Trails & Parks", detail: trailsDetail,
+                            systemImage: "signpost.right.and.left") { path.append(HubDestination.trails) }
+                    HubCard(title: "History", detail: historyDetail,
+                            systemImage: "clock.arrow.circlepath") { path.append(HubDestination.history) }
+                    HubCard(title: "Stats", detail: "This week · \(weekDistance)",
+                            systemImage: "chart.bar") { path.append(HubDestination.stats) }
+                    HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
+                            systemImage: "gearshape") { path.append(HubDestination.settings) }
                 }
-                .accessibilityLabel("Close")
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
             }
-
-            LazyVGrid(columns: columns, spacing: 12) {
-                HubCard(title: "Trails & Parks", detail: trailsDetail,
-                        systemImage: "signpost.right.and.left") { onChoose(.trails) }
-                HubCard(title: "History", detail: historyDetail,
-                        systemImage: "clock.arrow.circlepath") { onChoose(.history) }
-                HubCard(title: "Stats", detail: "This week · \(weekDistance)",
-                        systemImage: "chart.bar") { onChoose(.stats) }
-                HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
-                        systemImage: "gearshape") { onChoose(.settings) }
+            .scrollBounceBehavior(.basedOnSize)
+            .topoBackground(opacity: 0.25)
+            .navigationTitle("Hiker Hub")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: onClose)
+                }
             }
-            Spacer(minLength: 0)
+            .navigationDestination(for: HubDestination.self) { destination in
+                screen(for: destination)
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .topoBackground(opacity: 0.25)
-        .presentationDetents([.height(420)])
+        .tint(Palette.accent)
+        .presentationDetents([Self.hubHeight, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
+        // Full height for a pushed screen; back on the hub, its short height again.
+        .onChange(of: path.count) { _, count in
+            withAnimation(.snappy) { detent = count == 0 ? Self.hubHeight : .large }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.hubPush) { _, destination in
+            var next = NavigationPath()
+            if let destination { next.append(destination) }
+            path = next
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private func screen(for destination: HubDestination) -> some View {
+        switch destination {
+        case .trails:
+            NearbyTrailsView(center: center, embedded: true, close: onClose, onPick: onPick, onShowSaved: onShowSaved)
+        case .history:
+            HistoryView(embedded: true)
+        case .stats:
+            StatsView(embedded: true)
+        case .settings:
+            SettingsView(embedded: true)
+        }
     }
 
     private var trailsDetail: String {
