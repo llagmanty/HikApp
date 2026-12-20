@@ -69,15 +69,7 @@ struct HomeMapBackground: UIViewRepresentable {
         if coordinator.drawnTrails != trailIDs {
             coordinator.drawnTrails = trailIDs
             map.removeOverlays(map.overlays.filter { $0 is SavedTrailLine })
-            let lines = savedTrails.flatMap(\.coordinateLines).filter { $0.count > 1 }
-            // A wide faint halo, then a soft glow, then a thin bright core on top.
-            for layer in SavedTrailLine.Layer.allCases {
-                for line in lines {
-                    let overlay = SavedTrailLine(coordinates: line, count: line.count)
-                    overlay.layer = layer
-                    map.addOverlay(overlay, level: .aboveRoads)
-                }
-            }
+            SavedTrailLine.add(savedTrails.flatMap(\.effortRuns), to: map)
         }
         coordinator.compass?.compassVisibility = isFollowing ? .hidden : .adaptive
         // A place picked from the Nearby list: fly there, tilted, a little closer than the start view.
@@ -132,25 +124,7 @@ struct HomeMapBackground: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             let darkBackdrop = (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false)
             if let line = overlay as? SavedTrailLine {
-                // A thin, bright line with a soft glow, like a field outline on satellite imagery.
-                // Fixed colours: MapKit draws lines off the main thread, where a dynamic colour's
-                // provider (main-actor code) must not run.
-                let renderer = MKPolylineRenderer(polyline: line)
-                renderer.lineCap = .round
-                renderer.lineJoin = .round
-                let glow = darkBackdrop ? UIColor(hex: 0xC8F27C) : UIColor(hex: 0x4F8A2A)
-                switch line.layer {
-                case .halo:
-                    renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.12 : 0.1)
-                    renderer.lineWidth = 3.5
-                case .glow:
-                    renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.42 : 0.32)
-                    renderer.lineWidth = 1.75
-                case .core:
-                    renderer.strokeColor = darkBackdrop ? UIColor(hex: 0xF1FFD6) : UIColor(hex: 0x3B6E1E)
-                    renderer.lineWidth = 0.75
-                }
-                return renderer
+                return line.renderer(darkBackdrop: darkBackdrop)
             }
             return MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
@@ -200,8 +174,49 @@ private extension CLLocationCoordinate2D {
     }
 }
 
-/// One layer of a downloaded trail on the Home map: a wide halo, a glow, or the thin bright core.
+/// One layer of a trail's line (downloaded on Home, or previewed in a trail's details): a wide halo,
+/// a glow, or the thin bright core, in an effort colour or, when the effort isn't known, lime.
 nonisolated final class SavedTrailLine: MKPolyline {
     enum Layer: CaseIterable { case halo, glow, core }
     var layer: Layer = .core
+    /// `Effort` raw value, or -1 when the effort isn't known.
+    var effortLevel = -1
+
+    /// Adds every run, all halos first, then glows, then cores, so cores are never covered.
+    @MainActor static func add(_ runs: [TrailRun], to map: MKMapView) {
+        for layer in Layer.allCases {
+            for run in runs where run.coordinates.count > 1 {
+                let overlay = SavedTrailLine(coordinates: run.coordinates, count: run.coordinates.count)
+                overlay.layer = layer
+                overlay.effortLevel = run.effort?.rawValue ?? -1
+                map.addOverlay(overlay, level: .aboveRoads)
+            }
+        }
+    }
+
+    /// A thin, bright line with a soft glow, like a field outline on satellite imagery. Fixed
+    /// colours: MapKit draws lines off the main thread, where a dynamic colour's provider must not run.
+    @MainActor func renderer(darkBackdrop: Bool) -> MKPolylineRenderer {
+        let renderer = MKPolylineRenderer(polyline: self)
+        renderer.lineCap = .round
+        renderer.lineJoin = .round
+        let effort = Effort(rawValue: effortLevel)
+        let glow = effort.map { UIColor.effort($0, darkBackdrop: darkBackdrop) }
+            ?? (darkBackdrop ? UIColor(hex: 0xC8F27C) : UIColor(hex: 0x4F8A2A))
+        switch layer {
+        case .halo:
+            renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.12 : 0.1)
+            renderer.lineWidth = 3.5
+        case .glow:
+            renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.42 : 0.32)
+            renderer.lineWidth = 1.75
+        case .core:
+            // Unknown effort: near-white lime core; an effort: the effort colour itself.
+            renderer.strokeColor = effort == nil
+                ? (darkBackdrop ? UIColor(hex: 0xF1FFD6) : UIColor(hex: 0x3B6E1E))
+                : glow
+            renderer.lineWidth = effort == nil ? 0.75 : 1.25
+        }
+        return renderer
+    }
 }

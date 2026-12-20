@@ -354,11 +354,59 @@ struct OpenTrailDetailView: View {
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
     @State private var downloading = false
     @State private var error: String?
+    /// The route for the preview: the downloaded one, or a simplified copy fetched when the details
+    /// open (Miguel, Dec 20 2026), kept in memory only.
+    @State private var preview: PreviewState = .loading
+
+    enum PreviewState {
+        case loading
+        case loaded([[[Double]]])
+        case failed
+    }
 
     private var saved: SavedTrail? { store.trails.first { $0.id == trail.id } }
 
+    private var previewLines: [[[Double]]]? {
+        if let saved { return saved.lines }
+        if case .loaded(let lines) = preview { return lines }
+        return nil
+    }
+
     var body: some View {
         List {
+            Section {
+                Group {
+                    if let lines = previewLines {
+                        TrailPreviewMap(runs: TrailEffort.runs(lines: lines, rating: trail.rating))
+                    } else if case .failed = preview {
+                        VStack(spacing: 8) {
+                            Image(systemName: "map")
+                                .font(.title2)
+                            Text("The route preview couldn't load.")
+                                .font(.footnote)
+                            Button("Try Again") { Task { await loadPreview() } }
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .foregroundStyle(Palette.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        ProgressView("Loading the route…")
+                            .font(.footnote)
+                            .foregroundStyle(Palette.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(height: 260)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .listRowInsets(EdgeInsets())
+                .accessibilityLabel("Route preview of \(trail.name)")
+            } footer: {
+                if let lines = previewLines {
+                    TrailEffortLegend(basis: TrailEffort.basis(lines: lines, rating: trail.rating))
+                }
+            }
+            .listRowBackground(Color.cardBackground)
+
             Section {
                 if let length = trail.length, length > 0 {
                     LabeledContent("Length", value: length.formattedDistance(units))
@@ -424,11 +472,21 @@ struct OpenTrailDetailView: View {
         .topoBackground(opacity: 0.25)
         .navigationTitle(trail.name)
         .navigationBarTitleDisplayMode(.inline)
+        .task { if saved == nil { await loadPreview() } }
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: TourDriver.shared.downloadOpenTrail) { _, go in
             if go, saved == nil { Task { await download() } }
         }
         #endif
+    }
+
+    private func loadPreview() async {
+        preview = .loading
+        do {
+            preview = .loaded(try await OpenTrailService.route(trail, simplified: true))
+        } catch {
+            preview = .failed
+        }
     }
 
     private func download() async {
@@ -498,5 +556,38 @@ private struct SavedTrailsList: View {
         if let length = trail.length, length > 0 { parts.append(length.formattedDistance(units)) }
         parts.append(trail.source.name)
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Under a route preview: what the colours mean, and where the effort came from.
+struct TrailEffortLegend: View {
+    let basis: TrailEffort.Basis
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch basis {
+            case .elevation:
+                HStack(spacing: 12) {
+                    ForEach(Effort.allCases, id: \.self) { swatch($0, $0.title) }
+                }
+                Text("Effort from the climb along the route, at an easy walking pace.")
+            case .rating(let rating):
+                HStack(spacing: 12) { swatch(rating.effort, rating.title) }
+                Text("Parks Canada rates this trail \(rating.title.lowercased()). The route has no elevations, so it's one colour.")
+            case .none:
+                Text("Effort isn't available for this trail: the open data has no elevations or difficulty rating.")
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func swatch(_ effort: Effort, _ title: String) -> some View {
+        HStack(spacing: 5) {
+            Capsule()
+                .fill(Palette.effort(effort))
+                .frame(width: 14, height: 4)
+            Text(title)
+        }
+        .font(.caption)
     }
 }

@@ -62,6 +62,41 @@ nonisolated enum TrailSource: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// A trail's published difficulty (Parks Canada's summer rating), shown as an effort colour when
+/// the route has no elevations to work it out from.
+nonisolated enum TrailRating: String, Codable, Sendable {
+    case easy, moderate, difficult
+
+    init?(text: String?) {
+        guard let text = text?.lowercased() else { return nil }
+        if text.contains("difficult") || text.contains("difficile") || text.contains("strenuous") || text.contains("hard") {
+            self = .difficult
+        } else if text.contains("moderate") || text.contains("modéré") || text.contains("intermediate") {
+            self = .moderate
+        } else if text.contains("easy") || text.contains("facile") {
+            self = .easy
+        } else {
+            return nil
+        }
+    }
+
+    var effort: Effort {
+        switch self {
+        case .easy: .easy
+        case .moderate: .moderate
+        case .difficult: .hard
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .easy: "Easy"
+        case .moderate: "Moderate"
+        case .difficult: "Difficult"
+        }
+    }
+}
+
 /// A trail that can be downloaded: name, length and who runs it. No route yet.
 nonisolated struct OpenTrail: Identifiable, Hashable, @unchecked Sendable {
     let source: TrailSource
@@ -72,6 +107,8 @@ nonisolated struct OpenTrail: Identifiable, Hashable, @unchecked Sendable {
     let manager: String?
     let uses: String?
     let website: URL?
+    /// Parks Canada's summer difficulty, when it has one.
+    var rating: TrailRating? = nil
     /// Roughly where it is, from a very simplified shape, to sort by distance.
     let nearest: CLLocationCoordinate2D?
 
@@ -90,14 +127,19 @@ nonisolated struct SavedTrail: Codable, Identifiable, Hashable, Sendable {
     let uses: String?
     let website: URL?
     let savedAt: Date
-    /// The route as one or more lines of [latitude, longitude] pairs.
+    /// The route as one or more lines of [latitude, longitude] or [latitude, longitude, elevation in m].
     let lines: [[[Double]]]
+    /// Parks Canada's difficulty, when it has one (older downloads have none).
+    var rating: TrailRating? = nil
 
     var id: String { "\(source.rawValue)|\(name)" }
 
     var coordinateLines: [[CLLocationCoordinate2D]] {
-        lines.map { $0.compactMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
+        lines.map { $0.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
     }
+
+    /// The route in effort colours (see `TrailEffort`).
+    var effortRuns: [TrailRun] { TrailEffort.runs(lines: lines, rating: rating) }
 
     /// Where the route starts, to fly the map there.
     var start: CLLocationCoordinate2D? { coordinateLines.first?.first }
@@ -157,7 +199,8 @@ nonisolated enum OpenTrailService {
             URLQueryItem(name: "geometryType", value: "esriGeometryEnvelope"),
             URLQueryItem(name: "inSR", value: "4326"),
             URLQueryItem(name: "spatialRel", value: "esriSpatialRelIntersects"),
-            URLQueryItem(name: "outFields", value: source.listFields.joined(separator: ",")),
+            // Parks Canada: every field, so its summer difficulty comes along whatever it's called.
+            URLQueryItem(name: "outFields", value: source == .parksCanada ? "*" : source.listFields.joined(separator: ",")),
             // A very rough shape (about 1 km detail), only to sort by distance; the real route
             // comes when you download.
             URLQueryItem(name: "returnGeometry", value: "true"),
@@ -185,6 +228,7 @@ nonisolated enum OpenTrailService {
                 here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude))
                     < here.distance(from: CLLocation(latitude: $1.latitude, longitude: $1.longitude))
             }
+            let rating = TrailRating(text: a.first { $0.key.hasPrefix("Summer_Classification") }?.value as? String)
             if let existing = byName[name] {
                 let closer = [existing.nearest, nearest].compactMap { $0 }.min {
                     here.distance(from: CLLocation(latitude: $0.latitude, longitude: $0.longitude))
@@ -194,37 +238,52 @@ nonisolated enum OpenTrailService {
                     source: source, name: name, objectIDs: existing.objectIDs + [objectID],
                     length: source == .parksCanada ? (existing.length ?? 0) + (length ?? 0) : existing.length ?? length,
                     manager: existing.manager ?? manager, uses: existing.uses ?? a["PERMITTED_USES"] as? String,
-                    website: existing.website ?? website, nearest: closer)
+                    website: existing.website ?? website, rating: existing.rating ?? rating, nearest: closer)
             } else {
                 byName[name] = OpenTrail(source: source, name: name, objectIDs: [objectID], length: length,
                                          manager: manager, uses: a["PERMITTED_USES"] as? String,
-                                         website: website, nearest: nearest)
+                                         website: website, rating: rating, nearest: nearest)
             }
         }
         return Array(byName.values)
     }
 
-    /// Downloads a trail's full route.
+    /// Downloads a trail's full route, to keep.
     static func download(_ trail: OpenTrail) async throws -> SavedTrail {
-        let features = try await query(trail.source, items: [
+        let lines = try await route(trail, simplified: false)
+        return SavedTrail(source: trail.source, name: trail.name, length: trail.length, manager: trail.manager,
+                          uses: trail.uses, website: trail.website, savedAt: Date(), lines: lines, rating: trail.rating)
+    }
+
+    /// A trail's route as lines of [latitude, longitude] or [latitude, longitude, elevation]. Simplified
+    /// (about 5 m of detail) for the preview in a trail's details, which is kept in memory only
+    /// (Miguel, Dec 20 2026); full detail for Download.
+    static func route(_ trail: OpenTrail, simplified: Bool) async throws -> [[[Double]]] {
+        var items = [
             URLQueryItem(name: "objectIds", value: trail.objectIDs.map(String.init).joined(separator: ",")),
             URLQueryItem(name: "outFields", value: "OBJECTID"),
             URLQueryItem(name: "returnGeometry", value: "true"),
+            URLQueryItem(name: "returnZ", value: "true"),
             URLQueryItem(name: "outSR", value: "4326"),
             URLQueryItem(name: "geometryPrecision", value: "6"),
-        ])
-        let lines = features.flatMap(\.lines).filter { $0.count > 1 }
+        ]
+        if simplified { items.append(URLQueryItem(name: "maxAllowableOffset", value: "0.00005")) }
+        let features = try await query(trail.source, items: items)
+        let lines = features.flatMap(\.points).filter { $0.count > 1 }
         guard !lines.isEmpty else { throw OpenTrailError.empty }
-        return SavedTrail(source: trail.source, name: trail.name, length: trail.length, manager: trail.manager,
-                          uses: trail.uses, website: trail.website, savedAt: Date(),
-                          lines: lines.map { $0.map { [$0.latitude, $0.longitude] } })
+        return lines
     }
 
     // MARK: - ArcGIS query
 
     private struct Feature {
         let attributes: [String: Any]
-        let lines: [[CLLocationCoordinate2D]]
+        /// Each path as [latitude, longitude] or [latitude, longitude, elevation].
+        let points: [[[Double]]]
+
+        var lines: [[CLLocationCoordinate2D]] {
+            points.map { $0.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } }
+        }
     }
 
     private static func query(_ source: TrailSource, items: [URLQueryItem]) async throws -> [Feature] {
@@ -247,8 +306,15 @@ nonisolated enum OpenTrailService {
         return features.map { feature in
             let attributes = feature["attributes"] as? [String: Any] ?? [:]
             let paths = (feature["geometry"] as? [String: Any])?["paths"] as? [[[Double]]] ?? []
-            let lines = paths.map { $0.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) : nil } }
-            return Feature(attributes: attributes, lines: lines)
+            // ArcGIS gives [x, y] or [x, y, z]; keep a real elevation, drop the "no value" ones.
+            let points = paths.map { path in
+                path.compactMap { p -> [Double]? in
+                    guard p.count >= 2 else { return nil }
+                    if p.count >= 3, p[2].isFinite, abs(p[2]) < 9_000 { return [p[1], p[0], p[2]] }
+                    return [p[1], p[0]]
+                }
+            }
+            return Feature(attributes: attributes, points: points)
         }
     }
 }
@@ -297,4 +363,81 @@ final class SavedTrailStore {
         let safe = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? UUID().uuidString
         return Self.folder.appendingPathComponent(safe).appendingPathExtension("json")
     }
+}
+
+/// One stretch of a trail drawn in one colour: an effort level, or nil for "effort not known".
+nonisolated struct TrailRun: Sendable {
+    let effort: Effort?
+    let coordinates: [CLLocationCoordinate2D]
+}
+
+/// Effort colours for a trail before you walk it (Miguel, Dec 20 2026: "color coded based on the
+/// effort when this information is available").
+///
+/// - With elevations along the route: each stretch of about 100 m gets the effort of walking it at an
+///   ordinary pace (1.25 m/s) with its climb, by the same rule as recorded walks (`Effort`).
+/// - Otherwise with a published difficulty (Parks Canada): the whole trail in that effort.
+/// - Otherwise: one neutral colour.
+nonisolated enum TrailEffort {
+    /// How it was worked out, for the legend.
+    enum Basis: Equatable { case elevation, rating(TrailRating), none }
+
+    static let walkingSpeed = 1.25
+
+    static func basis(lines: [[[Double]]], rating: TrailRating?) -> Basis {
+        if hasElevation(lines) { return .elevation }
+        if let rating { return .rating(rating) }
+        return .none
+    }
+
+    static func runs(lines: [[[Double]]], rating: TrailRating?) -> [TrailRun] {
+        let coords = lines.map { $0.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil } }
+        guard hasElevation(lines) else {
+            return coords.filter { $0.count > 1 }.map { TrailRun(effort: rating?.effort, coordinates: $0) }
+        }
+        var runs: [TrailRun] = []
+        for line in lines where line.count > 1 {
+            var current: (effort: Effort, coords: [CLLocationCoordinate2D])?
+            var chunk: [[Double]] = [line[0]]
+            var chunkLength = 0.0
+            func close() {
+                guard chunk.count > 1 else { return }
+                let rise = (chunk.last?[safe: 2] ?? 0) - (chunk.first?[safe: 2] ?? 0)
+                let effort = Effort(speed: walkingSpeed, grade: chunkLength > 0 ? rise / chunkLength : 0)
+                let points = chunk.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+                if var run = current, run.effort == effort {
+                    run.coords += points.dropFirst()
+                    current = run
+                } else {
+                    if let run = current { runs.append(TrailRun(effort: run.effort, coordinates: run.coords)) }
+                    current = (effort, points)
+                }
+                chunk = [chunk[chunk.count - 1]]
+                chunkLength = 0
+            }
+            for point in line.dropFirst() {
+                let last = chunk[chunk.count - 1]
+                chunkLength += CLLocation(latitude: last[0], longitude: last[1])
+                    .distance(from: CLLocation(latitude: point[0], longitude: point[1]))
+                chunk.append(point)
+                if chunkLength >= 100 { close() }
+            }
+            close()
+            if let run = current { runs.append(TrailRun(effort: run.effort, coordinates: run.coords)) }
+        }
+        return runs
+    }
+
+    /// Elevations on most points, and not all the same (a flat "0" layer isn't real elevation).
+    static func hasElevation(_ lines: [[[Double]]]) -> Bool {
+        let points = lines.flatMap { $0 }
+        let zs = points.compactMap { $0.count >= 3 ? $0[2] : nil }
+        guard !points.isEmpty, Double(zs.count) >= Double(points.count) * 0.8,
+              let low = zs.min(), let high = zs.max() else { return false }
+        return high - low >= 2
+    }
+}
+
+private extension Array where Element == Double {
+    nonisolated subscript(safe index: Int) -> Double? { indices.contains(index) ? self[index] : nil }
 }
