@@ -7,6 +7,8 @@ struct RouteMapView: UIViewRepresentable {
     let coordinates: [CLLocationCoordinate2D]
     /// Drawn as separate lines, so pauses leave a gap. Defaults to one line through `coordinates`.
     var segments: [[CLLocationCoordinate2D]]? = nil
+    /// The recorded points, for colouring the route by effort. Without them the route is one colour.
+    var points: [TrackPoint] = []
     var units: UnitSystem = .automatic
     var style: MapStyleSetting = .satellite
 
@@ -30,14 +32,14 @@ struct RouteMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MKMapView, context: Context) {
         let dark = context.environment.colorScheme == .dark
-        let key = "\(dark)-\(units.rawValue)-\(style.rawValue)-\(coordinates.count)"
+        let key = "\(dark)-\(units.rawValue)-\(style.rawValue)-\(coordinates.count)-\(points.count)"
         guard context.coordinator.drawnKey != key else { return }
         context.coordinator.drawnKey = key
         context.coordinator.backdropDark = style.darkBackdrop(dark: dark)
         MapLook.apply(to: map, dark: dark, style: style)
         guard !coordinates.isEmpty else { return }
 
-        MapLook.draw(segments ?? [coordinates], on: map, dark: dark, style: style, units: units, finished: true)
+        MapLook.draw(points: points, fallback: segments ?? [coordinates], on: map, dark: dark, style: style, units: units, finished: true)
         if coordinates.count > 1 {
             let polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
             context.coordinator.frame(polyline.boundingMapRect, in: map)
@@ -89,12 +91,22 @@ struct RouteMapView: UIViewRepresentable {
 struct RouteMapCard: View {
     let coordinates: [CLLocationCoordinate2D]
     var segments: [[CLLocationCoordinate2D]]?
+    var points: [TrackPoint] = []
     var units: UnitSystem
     var height: CGFloat = 300
     @AppStorage(MapStyleSetting.storageKey) private var style: MapStyleSetting = .satellite
 
     var body: some View {
-        RouteMapView(coordinates: coordinates, segments: segments, units: units, style: style)
+        VStack(alignment: .leading, spacing: 10) {
+            map
+            if points.count > 1 {
+                EffortLegend()
+            }
+        }
+    }
+
+    private var map: some View {
+        RouteMapView(coordinates: coordinates, segments: segments, points: points, units: units, style: style)
             .frame(height: height)
             .overlay(alignment: .topLeading) {
                 if let start = coordinates.first {
@@ -112,5 +124,31 @@ struct RouteMapCard: View {
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Route map")
+    }
+}
+
+/// What the route colours mean: Easy, Moderate, Hard and Max effort.
+struct EffortLegend: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Effort")
+                .font(.footnote.italic())
+                .foregroundStyle(Palette.secondary)
+            ForEach(Effort.allCases, id: \.self) { effort in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(Palette.effort(effort))
+                        .frame(width: 8, height: 8)
+                        .shadow(color: Palette.effort(effort).opacity(0.7), radius: 3)
+                    Text(effort.title)
+                        .font(.caption)
+                        .foregroundStyle(Palette.primary)
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Route colours show effort: lime easy, yellow moderate, amber hard, red max")
     }
 }

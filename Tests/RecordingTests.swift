@@ -145,3 +145,67 @@ struct RouteGeometryTests {
         #expect(RouteGeometry.markers(along: [first, second], every: 1_000).map(\.number) == [1])
     }
 }
+
+@Suite("Effort")
+struct EffortTests {
+    /// A straight line north, one point every `spacing` metres and `seconds` apart, climbing `climb` metres per point.
+    private func line(count: Int, spacing: Double = 10, seconds: Double = 8, climb: Double = 0,
+                      from start: (lat: Double, alt: Double, time: Double) = (43.6, 100, 0), segment: Int = 0) -> [TrackPoint] {
+        (0..<count).map { i in
+            let location = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: start.lat + Double(i) * spacing / 111_195, longitude: -79.4),
+                altitude: start.alt + Double(i) * climb,
+                horizontalAccuracy: 5, verticalAccuracy: 3, course: -1, speed: spacing / seconds,
+                timestamp: Date(timeIntervalSince1970: start.time + Double(i) * seconds))
+            return TrackPoint(location, segment: segment)
+        }
+    }
+
+    @Test func climbingCountsAsExtraEffort() {
+        #expect(Effort(speed: 1.2, grade: 0) == .easy)
+        #expect(Effort(speed: 1.5, grade: 0) == .moderate)
+        #expect(Effort(speed: 1.2, grade: 0.08) == .hard)   // 1.2 × 1.64 ≈ 1.97
+        #expect(Effort(speed: 1.0, grade: 0.2) == .max)     // 1.0 × 2.6
+        #expect(Effort(speed: 1.2, grade: -0.05) == .easy)  // gentle descents are free
+        #expect(Effort.equivalentSpeed(speed: 1, grade: -0.3) > 1)
+    }
+
+    @Test func flatThenSteepGivesTwoRuns() {
+        let flat = line(count: 31, spacing: 10, seconds: 8)               // 1.25 m/s on the flat
+        let end = flat.last!
+        let steep = line(count: 31, spacing: 10, seconds: 10, climb: 2,    // 1 m/s at 20 %
+                         from: (end.latitude, end.altitude, end.timestamp.timeIntervalSince1970))
+        let profile = EffortProfile(points: flat + steep.dropFirst())
+        let runs = profile.runs.joined().map(\.effort)
+        #expect(runs.first == .easy)
+        #expect(runs.last == .max)
+        #expect(profile.latest == .max)
+        #expect(profile.first == .easy)
+    }
+
+    @Test func pausesStartANewLine() {
+        let before = line(count: 20)
+        let after = line(count: 20, from: (43.61, 100, 1_000), segment: 1)
+        let profile = EffortProfile(points: before + after)
+        #expect(profile.segments.count == 2)
+        #expect(profile.runs.count == 2)
+    }
+
+    @Test func markersTakeTheEffortOfTheirKilometre() {
+        let easy = line(count: 101, spacing: 10, seconds: 8)              // 1 km easy
+        let end = easy.last!
+        let hard = line(count: 101, spacing: 10, seconds: 10, climb: 1,    // 1 km at 10 %, 1 m/s
+                        from: (end.latitude, end.altitude, end.timestamp.timeIntervalSince1970))
+        let profile = EffortProfile(points: easy + hard.dropFirst())
+        let markers = profile.markers(every: 1_000)
+        #expect(markers.map(\.number) == [1, 2])
+        #expect(markers.first?.effort == .easy)
+        #expect(markers.last?.effort == .hard)
+        #expect(profile.finishEffort(over: 1_000) == .hard)
+    }
+
+    @Test func tooFewPointsDrawNothing() {
+        #expect(EffortProfile(points: []).runs.isEmpty)
+        #expect(EffortProfile(points: line(count: 1)).latest == nil)
+    }
+}

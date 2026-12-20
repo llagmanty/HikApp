@@ -73,6 +73,7 @@ struct IslandPill: View {
     /// with one value in lime.
     private func compactContent(time: String, seconds: Double) -> some View {
         let pace = (seconds > 0 ? recorder.distance / seconds : 0).formattedPace(units)
+        let effort = currentEffort
         return HStack(spacing: 12) {
             statusBadge
             VStack(alignment: .leading, spacing: 1) {
@@ -82,8 +83,9 @@ struct IslandPill: View {
                 HStack(spacing: 6) {
                     Text(recorder.distance.formattedDistance(units))
                         .foregroundStyle(Palette.secondary)
+                    // The pace takes the colour of the current effort, as the route does.
                     Text(recorder.state == .paused ? "Paused" : pace)
-                        .foregroundStyle(recorder.state == .paused ? Palette.caution : Palette.lime)
+                        .foregroundStyle(recorder.state == .paused ? Palette.caution : effortColor(effort))
                 }
                 .font(.caption.italic().monospacedDigit())
             }
@@ -91,6 +93,15 @@ struct IslandPill: View {
         .lineLimit(1)
         .fixedSize()
         .padding(.vertical, 6)
+    }
+
+    /// The effort of the latest stretch of the route, as coloured on the map.
+    private var currentEffort: Effort? {
+        EffortProfile(points: recorder.points).latest
+    }
+
+    private func effortColor(_ effort: Effort?) -> Color {
+        effort.map(Palette.effort) ?? Palette.lime
     }
 
     /// A ring with the activity inside; amber pause sign when paused.
@@ -107,7 +118,7 @@ struct IslandPill: View {
             } else {
                 Image(systemName: "figure.hiking")
                     .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(Palette.lime)
+                    .foregroundStyle(effortColor(currentEffort))
             }
         }
         .frame(width: 36, height: 36)

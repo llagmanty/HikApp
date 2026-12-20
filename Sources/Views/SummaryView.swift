@@ -14,7 +14,7 @@ struct SummaryContent: View {
 
     var body: some View {
         VStack(spacing: 28) {
-            RouteMapCard(coordinates: session.coordinates, segments: session.routeSegments, units: units)
+            RouteMapCard(coordinates: session.coordinates, segments: session.routeSegments, points: session.routePoints, units: units)
 
             VStack(alignment: .leading, spacing: 10) {
                 SectionTitle("This \(kind.title.lowercased())", trailing: session.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))

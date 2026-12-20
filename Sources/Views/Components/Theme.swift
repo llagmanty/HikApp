@@ -28,8 +28,25 @@ extension UIColor {
     static let appAccent = dynamic(dark: 0xA1AB74, light: 0x385841)
     /// The route line: pale lime on dark imagery, deep green on the light map.
     static let routeLine = dynamic(dark: 0xD9E3A6, light: 0x385841)
-    /// The soft glow under the route.
-    static let routeGlow = dynamic(dark: 0xA1AB74, light: 0x699B7A, darkAlpha: 0.38, lightAlpha: 0.30)
+
+    /// Effort colours for the route and its markers, as in the reference's status badges:
+    /// lime (easy), yellow (moderate), amber (hard), red (max). Brighter on a dark backdrop
+    /// (satellite, or the map in dark mode), deeper on the light map. No effort known: the route line.
+    static func effort(_ effort: Effort?, darkBackdrop: Bool) -> UIColor {
+        guard let effort else {
+            return routeLine.resolvedColor(with: UITraitCollection(userInterfaceStyle: darkBackdrop ? .dark : .light))
+        }
+        switch (effort, darkBackdrop) {
+        case (.easy, true): return UIColor(hex: 0xCFE39A)
+        case (.moderate, true): return UIColor(hex: 0xF3D35B)
+        case (.hard, true): return UIColor(hex: 0xF29A3F)
+        case (.max, true): return UIColor(hex: 0xF0565B)
+        case (.easy, false): return UIColor(hex: 0x5E7A2E)
+        case (.moderate, false): return UIColor(hex: 0xA8840F)
+        case (.hard, false): return UIColor(hex: 0xC0611B)
+        case (.max, false): return UIColor(hex: 0xC8323A)
+        }
+    }
     /// Tag background on maps.
     static let tagBackground = UIColor(hex: 0x0B1514, alpha: 0.88)
     static let tagText = UIColor(hex: 0xEDEED7)
@@ -74,6 +91,13 @@ enum Palette {
     /// Meaning only.
     static let alert = Color(UIColor.finishRed)
     static let caution = Color(UIColor(hex: 0xE8A33D))
+
+    /// Effort colour for legends and labels (the bright set; the light-map set where the screen is light).
+    static func effort(_ effort: Effort) -> Color {
+        Color(UIColor { traits in
+            UIColor.effort(effort, darkBackdrop: traits.userInterfaceStyle == .dark)
+        })
+    }
 }
 
 extension Color {

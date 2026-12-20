@@ -23,7 +23,7 @@ struct HomeMapBackground: UIViewRepresentable {
             context.coordinator.appliedDark = dark
             context.coordinator.appliedStyle = style
             MapLook.apply(to: map, dark: dark, style: style)
-            MapLook.draw([], on: map, dark: dark, style: style, units: .automatic, finished: false)
+            MapLook.draw(points: [], on: map, dark: dark, style: style, units: .automatic, finished: false)
         }
         guard let coord = coordinate else { return }
         map.setCamera(camera(for: coord), animated: true)

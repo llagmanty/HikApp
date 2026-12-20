@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EF0100000000000000000011 /* Effort.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0100000000000000000001 /* Effort.swift */; };
 		SH0100000000000000000011 /* WorkoutLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = SH0100000000000000000001 /* WorkoutLink.swift */; };
 		WL0100000000000000000011 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = WL0100000000000000000001 /* WatchLink.swift */; };
 		WW0000000000000000000030 /* HikAppWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = WW0000000000000000000010 /* HikAppWatchApp.swift */; };
@@ -93,6 +94,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		EF0100000000000000000001 /* Effort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Effort.swift; sourceTree = "<group>"; };
 		SH0100000000000000000001 /* WorkoutLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLink.swift; sourceTree = "<group>"; };
 		WL0100000000000000000001 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		WW0000000000000000000004 /* HikAppWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HikAppWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -311,6 +313,7 @@
 				DD0200000000000000000001 /* ElevationTracker.swift */,
 				DD0300000000000000000001 /* SessionCheckpoint.swift */,
 				DD0400000000000000000001 /* SessionRecorder.swift */,
+				EF0100000000000000000001 /* Effort.swift */,
 			);
 			path = Recording;
 			sourceTree = "<group>";
@@ -542,6 +545,7 @@
 				DD0200000000000000000011 /* ElevationTracker.swift in Sources */,
 				DD0300000000000000000011 /* SessionCheckpoint.swift in Sources */,
 				DD0400000000000000000011 /* SessionRecorder.swift in Sources */,
+				EF0100000000000000000011 /* Effort.swift in Sources */,
 				DD0500000000000000000011 /* HoldToFinishButton.swift in Sources */,
 				EE0100000000000000000011 /* Session.swift in Sources */,
 				EE0200000000000000000011 /* HistoryStore.swift in Sources */,
