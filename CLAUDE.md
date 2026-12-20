@@ -17,7 +17,7 @@ You are building HikApp v2 for Miguel Serna: a private hike and walk tracker for
 
 - No login, accounts, analytics, crash reporters, ads or third-party SDKs. No Swift packages unless Miguel approves.
 - No iCloud or CloudKit. Data stays on the device.
-- Network calls go only to Apple: WeatherKit, and Apple Maps' nearby search and place cards for trails and parks (approved by Miguel, Dec 20 2026).
+- Network calls go only to Apple (WeatherKit, and Apple Maps' nearby search and place cards for trails and parks) and to two open government trail services, Ontario's Land Information Ontario (Ontario Trail Network) and Parks Canada's trails layer: a list of nearby trails when the Trails nearby list opens, and a trail's route only when the user taps Download (all approved by Miguel, Dec 20 2026). Nothing about the user is sent. Trail data is never bundled or downloaded ahead of time.
 - Health access only with permission; read heart rate and active calories, save workouts with routes.
 - Never weaken these rules to make something easier. If a feature seems to need it, stop and ask.
 

@@ -2,17 +2,23 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
-/// Trails, parks and national parks near you, from Apple Maps (Miguel's choice, Dec 20: Apple's own
-/// map service, the same one that draws the map; no account, nothing stored). Tapping one shows it on
-/// the Home map with Apple's place card.
+/// Trails, parks and national parks near you (Miguel's choices, Dec 20 2026):
+/// - From Apple Maps: tapping one shows it on the Home map with Apple's place card.
+/// - From open government data (Ontario Trail Network, Parks Canada): only names and lengths are
+///   looked up; a trail's route is downloaded when you choose Download, then kept on this iPhone.
+/// - Saved: the trails you downloaded, available without a connection.
 struct NearbyTrailsView: View {
     let center: CLLocationCoordinate2D?
     let onPick: (MKMapItem) -> Void
+    let onShowSaved: (SavedTrail) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
     @State private var state: LoadState = .loading
     @State private var filter: Filter = .trails
+    @State private var openTrails: OpenState = .loading
+    @State private var store = SavedTrailStore.shared
+    @State private var path: [OpenTrail] = []
 
     enum LoadState {
         case loading
@@ -20,15 +26,21 @@ struct NearbyTrailsView: View {
         case failed(String)
     }
 
+    enum OpenState {
+        case loading
+        case loaded([OpenTrail], failed: [TrailSource])
+    }
+
     enum Filter: String, CaseIterable, Identifiable {
         case trails = "Trails"
         case parks = "Parks"
+        case saved = "Saved"
         var id: Self { self }
 
         var categories: [MKPointOfInterestCategory] {
             switch self {
             case .trails: [.hiking]
-            case .parks: [.nationalPark, .park]
+            case .parks, .saved: [.nationalPark, .park]
             }
         }
     }
@@ -37,7 +49,7 @@ struct NearbyTrailsView: View {
     static let radius: CLLocationDistance = 20_000
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .topoBackground(opacity: 0.25)
                 .navigationTitle("Nearby")
@@ -51,15 +63,127 @@ struct NearbyTrailsView: View {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
                         }
                         .pickerStyle(.segmented)
-                        .frame(width: 200)
+                        .frame(width: 240)
+                    }
+                }
+                .navigationDestination(for: OpenTrail.self) { trail in
+                    OpenTrailDetailView(trail: trail, center: center, store: store) { saved in
+                        dismiss()
+                        onShowSaved(saved)
                     }
                 }
         }
-        .task(id: filter) { await load() }
+        .task(id: filter) {
+            guard filter != .saved else { return }
+            await load()
+        }
+        // Open trail data: names and lengths only, looked up once when the list opens.
+        .task { await loadOpenTrails() }
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.nearbyFilter) { _, raw in
+            if let raw, let picked = Filter(rawValue: raw) {
+                path = []
+                filter = picked
+            }
+        }
+        .onChange(of: TourDriver.shared.openFirstOpenTrail) { _, open in
+            if open, case .loaded(let trails, _) = openTrails, let first = trails.first { path = [first] }
+        }
+        #endif
     }
 
     @ViewBuilder
     private var content: some View {
+        if filter == .saved {
+            SavedTrailsList(store: store, units: units) { trail in
+                dismiss()
+                onShowSaved(trail)
+            }
+        } else if filter == .trails {
+            trailsList
+        } else {
+            appleContent
+        }
+    }
+
+    /// Apple Maps' trails, then the open data trails you can download.
+    private var trailsList: some View {
+        List {
+            Section {
+                switch state {
+                case .loading:
+                    HStack { ProgressView(); Text("Looking around you…").foregroundStyle(Palette.secondary) }
+                        .listRowBackground(Color.cardBackground)
+                case .failed(let message):
+                    Text(message).font(.footnote).foregroundStyle(Palette.secondary)
+                        .listRowBackground(Color.cardBackground)
+                case .loaded(let items) where items.isEmpty:
+                    Text("No Apple Maps trails within \(Self.radius.formattedDistance(units)).")
+                        .font(.footnote).foregroundStyle(Palette.secondary)
+                        .listRowBackground(Color.cardBackground)
+                case .loaded(let items):
+                    ForEach(items, id: \.self) { item in
+                        Button {
+                            dismiss()
+                            onPick(item)
+                        } label: {
+                            TrailRow(item: item, distance: distance(to: item), units: units)
+                        }
+                        .listRowBackground(Color.cardBackground)
+                    }
+                }
+            } header: {
+                Text("Apple Maps")
+            }
+
+            Section {
+                switch openTrails {
+                case .loading:
+                    HStack { ProgressView(); Text("Checking open trail data…").foregroundStyle(Palette.secondary) }
+                        .listRowBackground(Color.cardBackground)
+                case .loaded(let trails, _) where trails.isEmpty:
+                    Text("No Ontario Trail Network or Parks Canada trails within \(Self.radius.formattedDistance(units)).")
+                        .font(.footnote).foregroundStyle(Palette.secondary)
+                        .listRowBackground(Color.cardBackground)
+                case .loaded(let trails, _):
+                    ForEach(trails) { trail in
+                        NavigationLink(value: trail) {
+                            OpenTrailRow(trail: trail, distance: center.flatMap { OpenTrailService.distance(from: $0, to: trail) },
+                                         units: units, saved: store.isSaved(trail))
+                        }
+                        .listRowBackground(Color.cardBackground)
+                    }
+                }
+            } header: {
+                Text("Open trail data · download to keep")
+            } footer: {
+                openFooter
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+    }
+
+    private var openFooter: some View {
+        var text = "Ontario Trail Network and Parks Canada. Only names and lengths are checked here; a trail's route downloads when you choose Download, and then stays on this iPhone."
+        if case .loaded(_, let failed) = openTrails, !failed.isEmpty {
+            text = failed.map(\.name).joined(separator: " and ") + " couldn't be reached. " + text
+        }
+        return Text(text)
+    }
+
+    private func loadOpenTrails() async {
+        guard let center else {
+            openTrails = .loaded([], failed: [])
+            return
+        }
+        openTrails = .loading
+        let result = await OpenTrailService.nearby(center: center, radius: Self.radius)
+        openTrails = .loaded(result.trails, failed: result.failed)
+    }
+
+    @ViewBuilder
+    private var appleContent: some View {
         switch state {
         case .loading:
             ProgressView("Looking around you…")
@@ -172,5 +296,207 @@ private struct TrailRow: View {
         }
         guard let distance else { return kind }
         return "\(kind) · \(distance.formattedDistance(units)) away"
+    }
+}
+
+// MARK: - Open trail data
+
+private struct OpenTrailRow: View {
+    let trail: OpenTrail
+    let distance: CLLocationDistance?
+    let units: UnitSystem
+    let saved: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: trail.source == .parksCanada ? "mountain.2" : "point.topleft.down.to.point.bottomright.curvepath")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Palette.accent)
+                .frame(width: 38, height: 38)
+                .background(Palette.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(trail.name)
+                    .font(.body)
+                    .foregroundStyle(Palette.primary)
+                    .lineLimit(2)
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if saved {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Palette.accent)
+                    .accessibilityLabel("Downloaded")
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        var parts: [String] = []
+        if let length = trail.length, length > 0 { parts.append(length.formattedDistance(units)) }
+        if let distance { parts.append("\(distance.formattedDistance(units)) away") }
+        parts.append(trail.manager ?? trail.source.name)
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// One open data trail: what's known about it, and Download (or Show on Map once it's kept).
+struct OpenTrailDetailView: View {
+    let trail: OpenTrail
+    let center: CLLocationCoordinate2D?
+    let store: SavedTrailStore
+    let onShow: (SavedTrail) -> Void
+
+    @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
+    @State private var downloading = false
+    @State private var error: String?
+
+    private var saved: SavedTrail? { store.trails.first { $0.id == trail.id } }
+
+    var body: some View {
+        List {
+            Section {
+                if let length = trail.length, length > 0 {
+                    LabeledContent("Length", value: length.formattedDistance(units))
+                }
+                if let center, let distance = OpenTrailService.distance(from: center, to: trail) {
+                    LabeledContent("From you", value: distance.formattedDistance(units))
+                }
+                if let manager = trail.manager {
+                    LabeledContent("Managed by", value: manager)
+                }
+                if let uses = trail.uses {
+                    LabeledContent("Uses", value: uses)
+                }
+                if let website = trail.website {
+                    Link(destination: website) {
+                        Label("Trail website", systemImage: "safari")
+                    }
+                }
+            }
+            .listRowBackground(Color.cardBackground)
+
+            Section {
+                if let saved {
+                    Button {
+                        onShow(saved)
+                    } label: {
+                        Label("Show on Map", systemImage: "map")
+                    }
+                    Button(role: .destructive) {
+                        store.delete(saved)
+                    } label: {
+                        Label("Remove Download", systemImage: "trash")
+                    }
+                } else {
+                    Button {
+                        Task { await download() }
+                    } label: {
+                        HStack {
+                            Label(downloading ? "Downloading…" : "Download Trail", systemImage: "arrow.down.circle")
+                            if downloading {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(downloading)
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let error {
+                        Text(error).foregroundStyle(.red)
+                    }
+                    Text(saved == nil
+                         ? "Downloading saves the trail's route on this iPhone, so you can see it on the map later, even without a connection."
+                         : "Saved on this iPhone \(saved!.savedAt.formatted(date: .abbreviated, time: .omitted)).")
+                    Text("From \(trail.source.name). \(trail.source.credit)")
+                }
+            }
+            .listRowBackground(Color.cardBackground)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .topoBackground(opacity: 0.25)
+        .navigationTitle(trail.name)
+        .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.downloadOpenTrail) { _, go in
+            if go, saved == nil { Task { await download() } }
+        }
+        #endif
+    }
+
+    private func download() async {
+        downloading = true
+        error = nil
+        defer { downloading = false }
+        do {
+            let route = try await OpenTrailService.download(trail)
+            try store.save(route)
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? "The trail couldn't be downloaded. Try again."
+        }
+    }
+}
+
+/// Downloaded trails, kept on this iPhone.
+private struct SavedTrailsList: View {
+    let store: SavedTrailStore
+    let units: UnitSystem
+    let onShow: (SavedTrail) -> Void
+
+    var body: some View {
+        if store.trails.isEmpty {
+            ContentUnavailableView(
+                "No downloaded trails",
+                systemImage: "arrow.down.circle",
+                description: Text("Open a trail under Trails and choose Download. It stays on this iPhone, ready to use without a connection.")
+            )
+        } else {
+            List {
+                Section {
+                    ForEach(store.trails) { trail in
+                        Button {
+                            onShow(trail)
+                        } label: {
+                            HStack(spacing: 14) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 17))
+                                    .foregroundStyle(Palette.accent)
+                                    .frame(width: 38, height: 38)
+                                    .background(Palette.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(trail.name).font(.body).foregroundStyle(Palette.primary).lineLimit(2)
+                                    Text(detail(trail)).font(.footnote).foregroundStyle(Palette.secondary)
+                                }
+                                Spacer(minLength: 8)
+                                Image(systemName: "map")
+                                    .foregroundStyle(Palette.secondary.opacity(0.7))
+                            }
+                        }
+                        .listRowBackground(Color.cardBackground)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { store.delete(store.trails[index]) }
+                    }
+                } footer: {
+                    Text("Kept on this iPhone. Tap one to see it on the map; swipe to remove it.")
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+        }
+    }
+
+    private func detail(_ trail: SavedTrail) -> String {
+        var parts: [String] = []
+        if let length = trail.length, length > 0 { parts.append(length.formattedDistance(units)) }
+        parts.append(trail.source.name)
+        return parts.joined(separator: " · ")
     }
 }

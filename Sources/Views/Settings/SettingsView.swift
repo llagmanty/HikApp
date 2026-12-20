@@ -62,7 +62,7 @@ struct SettingsView: View {
             ) {
                 Button("Delete All Data", role: .destructive, action: deleteAllData)
             } message: {
-                Text("All \(sessions.count) saved hikes and walks, and any unfinished session, will be removed from this iPhone. This can't be undone. Workouts already in Apple Health stay there; you can delete them in the Health app.")
+                Text("All \(sessions.count) saved hikes and walks, any unfinished session and your downloaded trails will be removed from this iPhone. This can't be undone. Workouts already in Apple Health stay there; you can delete them in the Health app.")
             }
         }
     }
@@ -130,7 +130,7 @@ struct SettingsView: View {
             privacyRow("No account or sign-in", systemImage: "person.crop.circle.badge.xmark")
             privacyRow("No analytics, ads or tracking", systemImage: "eye.slash")
             privacyRow("History stays on this iPhone, not in iCloud", systemImage: "iphone")
-            privacyRow("Only Apple Weather uses the internet", systemImage: "network")
+            privacyRow("Online only for Apple Weather, Apple Maps and trails you look up or download", systemImage: "network")
         }
     }
 
@@ -163,6 +163,7 @@ struct SettingsView: View {
             LabeledContent("Version", value: Self.version)
             NavigationLink("License") { LicenseView() }
             LabeledContent("Third-party code", value: "None")
+            NavigationLink("Trail Data") { TrailDataCreditsView() }
         }
         .id("about")
     }
@@ -186,6 +187,7 @@ struct SettingsView: View {
     private func deleteAllData() {
         try? context.delete(model: Session.self)
         try? context.save()
+        SavedTrailStore.shared.deleteAll()
         if !recorder.isActive {
             SessionCheckpointStore.delete(at: recorder.checkpointURL)
         }
@@ -224,4 +226,27 @@ struct LicenseView: View {
         .environment(SessionRecorder())
         .environmentObject(HealthKitManager())
         .environmentObject(WeatherManager())
+}
+
+/// Where open trail data comes from, with the credit each licence asks for.
+struct TrailDataCreditsView: View {
+    var body: some View {
+        List {
+            ForEach(TrailSource.allCases, id: \.self) { source in
+                Section {
+                    Text(source.credit)
+                    Link("Read the licence", destination: source.licenceURL)
+                } header: {
+                    Text(source.name)
+                }
+            }
+            Section {
+                Text("Trail names and lengths are looked up when you open Trails nearby; a trail's route is downloaded only when you choose Download, and then stays on this iPhone. Only the area or the trail is sent: nothing about you. Trail data may be incomplete or out of date; check signs and conditions on the ground.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Trail Data")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }

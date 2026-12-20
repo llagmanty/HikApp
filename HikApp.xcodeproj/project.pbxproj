@@ -22,6 +22,7 @@
 		AA0000000000000000000021 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000011 /* App.swift */; };
 		AA0000000000000000000022 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000012 /* ContentView.swift */; };
 		AA0000000000000000000023 /* HikingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000013 /* HikingSession.swift */; };
+		FF0900000000000000000002 /* OpenTrails.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0900000000000000000001 /* OpenTrails.swift */; };
 		AA0000000000000000000024 /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* LocationManager.swift */; };
 		AA0000000000000000000025 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Formatters.swift */; };
 		AA0000000000000000000026 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* HomeView.swift */; };
@@ -63,6 +64,7 @@
 		GG0200000000000000000011 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0200000000000000000001 /* StatsView.swift */; };
 		GG0300000000000000000011 /* StatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = GG0300000000000000000001 /* StatsTests.swift */; };
 		KK0200000000000000000011 /* LandmarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0200000000000000000001 /* LandmarkTests.swift */; };
+		KK0300000000000000000011 /* OpenTrailsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0300000000000000000001 /* OpenTrailsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -115,6 +117,7 @@
 		AA0000000000000000000011 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		AA0000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000013 /* HikingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikingSession.swift; sourceTree = "<group>"; };
+		FF0900000000000000000001 /* OpenTrails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenTrails.swift; sourceTree = "<group>"; };
 		AA0000000000000000000014 /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationManager.swift; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
@@ -157,6 +160,7 @@
 		GG0200000000000000000001 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		GG0300000000000000000001 /* StatsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsTests.swift; sourceTree = "<group>"; };
 		KK0200000000000000000001 /* LandmarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LandmarkTests.swift; sourceTree = "<group>"; };
+		KK0300000000000000000001 /* OpenTrailsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenTrailsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -254,6 +258,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000000000000000000013 /* HikingSession.swift */,
+				FF0900000000000000000001 /* OpenTrails.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -382,6 +387,7 @@
 				FF0400000000000000000001 /* HealthTests.swift */,
 				GG0300000000000000000001 /* StatsTests.swift */,
 				KK0200000000000000000001 /* LandmarkTests.swift */,
+				KK0300000000000000000001 /* OpenTrailsTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -534,6 +540,7 @@
 				AA0000000000000000000021 /* App.swift in Sources */,
 				AA0000000000000000000022 /* ContentView.swift in Sources */,
 				AA0000000000000000000023 /* HikingSession.swift in Sources */,
+				FF0900000000000000000002 /* OpenTrails.swift in Sources */,
 				AA0000000000000000000024 /* LocationManager.swift in Sources */,
 				AA0000000000000000000043 /* HealthKitManager.swift in Sources */,
 				AA0000000000000000000046 /* WeatherManager.swift in Sources */,
@@ -583,6 +590,7 @@
 				FF0400000000000000000011 /* HealthTests.swift in Sources */,
 				GG0300000000000000000011 /* StatsTests.swift in Sources */,
 				KK0200000000000000000011 /* LandmarkTests.swift in Sources */,
+				KK0300000000000000000011 /* OpenTrailsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

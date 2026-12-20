@@ -15,6 +15,10 @@ struct HomeMapBackground: UIViewRepresentable {
     var style: MapStyleSetting = .satellite
     @Binding var isFollowing: Bool
     var focus: MKMapItem?
+    /// Trails downloaded from open data, drawn as dashed lines.
+    var savedTrails: [SavedTrail] = []
+    /// A downloaded trail to fly to and fit on screen.
+    var focusTrail: SavedTrail?
     var onSelect: (MKMapItem?) -> Void = { _ in }
 
     /// The Apple Maps places shown on Home: what someone choosing a hike looks for.
@@ -59,6 +63,20 @@ struct HomeMapBackground: UIViewRepresentable {
             coordinator.appliedStyle = style
             MapLook.apply(to: map, dark: dark, style: style, pointsOfInterest: Self.trailPlaces)
             MapLook.draw(points: [], on: map, dark: dark, style: style, units: .automatic, finished: false)
+            coordinator.drawnTrails = nil  // drawing the look clears every overlay
+        }
+        let trailIDs = savedTrails.map(\.id)
+        if coordinator.drawnTrails != trailIDs {
+            coordinator.drawnTrails = trailIDs
+            map.removeOverlays(map.overlays.filter { $0 is SavedTrailLine || $0 is SavedTrailCasing })
+            let lines = savedTrails.flatMap(\.coordinateLines).filter { $0.count > 1 }
+            // A dark casing first, then the dashed line on top, so it reads on any imagery.
+            for line in lines {
+                map.addOverlay(SavedTrailCasing(coordinates: line, count: line.count), level: .aboveRoads)
+            }
+            for line in lines {
+                map.addOverlay(SavedTrailLine(coordinates: line, count: line.count), level: .aboveRoads)
+            }
         }
         coordinator.compass?.compassVisibility = isFollowing ? .hidden : .adaptive
         // A place picked from the Nearby list: fly there, tilted, a little closer than the start view.
@@ -70,6 +88,19 @@ struct HomeMapBackground: UIViewRepresentable {
             return
         }
         if focus == nil { coordinator.focused = nil }
+        // A downloaded trail: fit the whole route on screen, seen from above at a slight tilt.
+        if let focusTrail, focusTrail.id != coordinator.focusedTrail {
+            coordinator.focusedTrail = focusTrail.id
+            let rect = focusTrail.coordinateLines.reduce(MKMapRect.null) { rect, line in
+                rect.union(MKPolyline(coordinates: line, count: line.count).boundingMapRect)
+            }
+            if !rect.isNull {
+                map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 140, left: 60, bottom: 260, right: 60),
+                                      animated: true)
+            }
+            return
+        }
+        if focusTrail == nil { coordinator.focusedTrail = nil }
         // Follows you only until you move the map; Re-centre flies back (to the starting view over
         // Toronto when your location isn't known yet).
         guard isFollowing else { return }
@@ -90,13 +121,36 @@ struct HomeMapBackground: UIViewRepresentable {
         var wasFollowing = true
         weak var compass: MKCompassButton?
         var focused: MKMapItem?
+        var focusedTrail: String?
+        var drawnTrails: [String]?
 
         init(parent: HomeMapBackground) {
             self.parent = parent
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
-            MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
+            let darkBackdrop = (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false)
+            if let casing = overlay as? SavedTrailCasing {
+                let renderer = MKPolylineRenderer(polyline: casing)
+                renderer.strokeColor = UIColor(white: 0, alpha: darkBackdrop ? 0.55 : 0.25)
+                renderer.lineWidth = 8
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
+            if let line = overlay as? SavedTrailLine {
+                // Dashed, so a planned trail never reads as a walk you've recorded.
+                let renderer = MKPolylineRenderer(polyline: line)
+                // A fixed colour: MapKit draws lines off the main thread, where a dynamic colour's
+                // provider (main-actor code) must not run. The bright accent on dark imagery.
+                let style: UIUserInterfaceStyle = darkBackdrop ? .dark : .light
+                renderer.strokeColor = UIColor.appAccent.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+                renderer.lineWidth = 4
+                renderer.lineDashPattern = [7, 6]
+                renderer.lineCap = .round
+                return renderer
+            }
+            return MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
 
         func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
@@ -143,3 +197,8 @@ private extension CLLocationCoordinate2D {
             .distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
     }
 }
+
+/// A downloaded trail's route on the Home map.
+nonisolated final class SavedTrailLine: MKPolyline {}
+/// The dark edge under a downloaded trail's line.
+nonisolated final class SavedTrailCasing: MKPolyline {}

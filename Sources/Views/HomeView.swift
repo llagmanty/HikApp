@@ -22,6 +22,8 @@ struct HomeView: View {
     @State private var showingNearby = false
     @State private var focusPlace: MKMapItem?
     @State private var selectedPlace: MKMapItem?
+    @State private var trailStore = SavedTrailStore.shared
+    @State private var shownTrail: SavedTrail?
     @Environment(\.modelContext) private var context
     @Query(sort: \Session.startDate, order: .reverse) private var sessions: [Session]
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
@@ -32,7 +34,8 @@ struct HomeView: View {
         ZStack(alignment: .bottom) {
             // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
             HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle,
-                              isFollowing: $mapFollowing, focus: focusPlace) { place in
+                              isFollowing: $mapFollowing, focus: focusPlace,
+                              savedTrails: trailStore.trails, focusTrail: shownTrail) { place in
                 selectedPlace = place
             }
                 .ignoresSafeArea()
@@ -54,6 +57,12 @@ struct HomeView: View {
             .overMap(mapStyle)
 
             VStack(alignment: .trailing, spacing: 10) {
+                // A downloaded trail shown on the map: what it is, and a way to put it away.
+                if let trail = shownTrail {
+                    ShownTrailBanner(trail: trail, units: units) { shownTrail = nil }
+                        .padding(.horizontal, 16)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 // Same place and button as on the recording screen: above the panel, on the right.
                 if !mapFollowing {
                     RailButton(title: "Re-centre", systemImage: "location.fill") { mapFollowing = true }
@@ -64,6 +73,7 @@ struct HomeView: View {
             }
             .overMap(mapStyle)
             .animation(.easeInOut(duration: 0.2), value: mapFollowing)
+            .animation(.easeInOut(duration: 0.25), value: shownTrail?.id)
         }
         .overlay(alignment: .top) {
             WeatherWidget(
@@ -119,7 +129,7 @@ struct HomeView: View {
                 .modelContext(context)
         }
         .sheet(isPresented: $showingNearby) {
-            NearbyTrailsView(center: locationManager.currentLocation?.coordinate) { place in
+            NearbyTrailsView(center: nearbyCenter) { place in
                 mapFollowing = false
                 focusPlace = place
                 // Apple's card for it, once the list has slid away.
@@ -127,12 +137,19 @@ struct HomeView: View {
                     try? await Task.sleep(for: .milliseconds(450))
                     selectedPlace = place
                 }
+            } onShowSaved: { trail in
+                mapFollowing = false
+                focusPlace = nil
+                shownTrail = trail
             }
         }
         // Apple Maps' own card for a trail or park: photos, hours, directions in Maps.
         .mapItemDetailSheet(item: $selectedPlace, displaysMap: false)
         .onChange(of: mapFollowing) { _, following in
-            if following { focusPlace = nil }
+            if following {
+                focusPlace = nil
+                shownTrail = nil
+            }
         }
         .overlay(alignment: .topLeading) {
             // A rail of small square buttons, as on the Tesar map.
@@ -171,6 +188,15 @@ struct HomeView: View {
         .onChange(of: TourDriver.shared.showSettings) { _, show in
             showingSettings = show
         }
+        .onChange(of: TourDriver.shared.showNearby) { _, show in
+            showingNearby = show
+        }
+        .onChange(of: TourDriver.shared.showSavedTrail) { _, show in
+            guard show, let trail = trailStore.trails.first else { return }
+            showingNearby = false
+            mapFollowing = false
+            shownTrail = trail
+        }
         .onChange(of: TourDriver.shared.showStats) { _, show in
             showingStats = show
         }
@@ -202,6 +228,14 @@ struct HomeView: View {
 
     /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
     /// where data goes), a small bar per day, and Start.
+    /// Where Trails nearby looks: you (or, in the screenshot tour, a set place).
+    private var nearbyCenter: CLLocationCoordinate2D? {
+        #if DEBUG && targetEnvironment(simulator)
+        if let center = TourDriver.shared.tourCenter { return center }
+        #endif
+        return locationManager.currentLocation?.coordinate
+    }
+
     private var bottomSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             if sessions.isEmpty {
@@ -307,4 +341,49 @@ struct HomeView: View {
 private struct WeatherRequest: Equatable {
     let location: CLLocation?
     let enabled: Bool
+}
+
+/// The downloaded trail the Home map is showing.
+private struct ShownTrailBanner: View {
+    let trail: SavedTrail
+    let units: UnitSystem
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Palette.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(trail.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.primary)
+                    .lineLimit(1)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Hide trail")
+        }
+        .padding(.leading, 14)
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var detail: String {
+        var parts: [String] = []
+        if let length = trail.length, length > 0 { parts.append(length.formattedDistance(units)) }
+        parts.append("Downloaded · \(trail.source.name)")
+        return parts.joined(separator: " · ")
+    }
 }

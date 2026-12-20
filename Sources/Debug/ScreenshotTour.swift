@@ -34,6 +34,14 @@ final class TourDriver {
     /// The moving-map demo: where the replayed walk is now, and which way it's heading.
     var replayLocation: CLLocation?
     var replayCourse: CLLocationDirection = 0
+    /// Trails nearby: open the list, pick a tab, open the first open data trail, download it, show it.
+    var showNearby = false
+    var nearbyFilter: String?
+    var openFirstOpenTrail = false
+    var downloadOpenTrail = false
+    var showSavedTrail = false
+    /// Where the Nearby list looks when the simulator has no location.
+    var tourCenter: CLLocationCoordinate2D?
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -195,6 +203,30 @@ enum ScreenshotTour {
         }
     }
 
+    /// Trails nearby with open data, around the Oak Ridges Moraine north of Vaughan.
+    static let trailSteps: [Step] = [
+        Step(name: "01-list", wait: 12) { _, _ in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            SavedTrailStore.shared.deleteAll()
+            TourDriver.shared.tourCenter = CLLocationCoordinate2D(latitude: 43.93, longitude: -79.60)
+            TourDriver.shared.showNearby = true
+        },
+        Step(name: "02-detail", wait: 2.5) { _, _ in
+            TourDriver.shared.openFirstOpenTrail = true
+        },
+        Step(name: "03-downloaded", wait: 8) { _, _ in
+            TourDriver.shared.downloadOpenTrail = true
+        },
+        Step(name: "04-saved", wait: 2.5) { _, _ in
+            TourDriver.shared.openFirstOpenTrail = false
+            TourDriver.shared.nearbyFilter = NearbyTrailsView.Filter.saved.rawValue
+        },
+        Step(name: "05-on-map", wait: 7) { _, _ in
+            TourDriver.shared.showSavedTrail = true
+        },
+    ]
+
     /// The units setting before the tour, put back at the end.
     static var savedUnits: String?
 
@@ -234,6 +266,7 @@ enum ScreenshotTour {
             : folderName.hasPrefix("stats") ? statsSteps
             : folderName.hasPrefix("welcome") ? welcomeSteps
             : folderName.hasPrefix("cities") ? citySteps
+            : folderName.hasPrefix("trails") ? trailSteps
             : steps
         if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {
             TourDriver.shared.skipStart = true
@@ -279,6 +312,12 @@ enum ScreenshotTour {
             TourDriver.shared.showWelcome = false
             TourDriver.shared.welcomeLandmark = .cnTower
             TourDriver.shared.welcomeFirstLaunch = true
+            TourDriver.shared.showNearby = false
+            TourDriver.shared.nearbyFilter = nil
+            TourDriver.shared.openFirstOpenTrail = false
+            TourDriver.shared.downloadOpenTrail = false
+            TourDriver.shared.showSavedTrail = false
+            TourDriver.shared.tourCenter = nil
             UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
             seededSessions.forEach { context.delete($0) }
             seededSessions = []
