@@ -14,6 +14,8 @@ struct HomeView: View {
     @State private var showingHistory = false
     @State private var showingSettings = false
     @State private var showingStats = false
+    /// The map follows you until you move it; Re-centre brings it back.
+    @State private var mapFollowing = true
     @Environment(\.modelContext) private var context
     @Query(sort: \Session.startDate, order: .reverse) private var sessions: [Session]
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
@@ -23,8 +25,11 @@ struct HomeView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
-            HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle)
+            HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle,
+                              isFollowing: $mapFollowing)
                 .ignoresSafeArea()
+                .accessibilityLabel("Map around you")
+                .accessibilityHint("Drag to move, pinch to zoom, turn with two fingers, or drag up and down with two fingers to tilt.")
             LinearGradient(
                 stops: [
                     .init(color: Palette.background.opacity(0.7), location: 0),
@@ -40,8 +45,17 @@ struct HomeView: View {
             // On satellite imagery the fade uses the dark palette, like the panels over it.
             .overMap(mapStyle)
 
-            bottomSection
-                .overMap(mapStyle)
+            VStack(alignment: .trailing, spacing: 10) {
+                // Same place and button as on the recording screen: above the panel, on the right.
+                if !mapFollowing {
+                    RailButton(title: "Re-centre", systemImage: "location.fill") { mapFollowing = true }
+                        .padding(.trailing, 16)
+                        .transition(.opacity)
+                }
+                bottomSection
+            }
+            .overMap(mapStyle)
+            .animation(.easeInOut(duration: 0.2), value: mapFollowing)
         }
         .overlay(alignment: .top) {
             WeatherWidget(

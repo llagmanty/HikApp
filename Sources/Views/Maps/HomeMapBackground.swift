@@ -2,50 +2,114 @@ import SwiftUI
 import MapKit
 import CoreLocation
 
-/// Non-interactive map behind Home: dimmed satellite terrain in dark mode, the muted map in light mode,
-/// tilted over the user's location.
+/// The map behind Home: dimmed satellite terrain in dark mode, the muted map in light mode, tilted
+/// over the user's location. It can be explored like Maps: drag to move, pinch to zoom, two fingers to
+/// turn it or (dragging up and down) to tilt the 3D view. While it follows you it stays centred on
+/// your location; once you move it, it stays where you left it until `isFollowing` is set again,
+/// which flies back to the starting 3D view over your location.
 struct HomeMapBackground: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D?
     var style: MapStyleSetting = .satellite
+    @Binding var isFollowing: Bool
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
         map.showsUserLocation = true
-        map.isUserInteractionEnabled = false
-        map.setCamera(camera(for: coordinate), animated: false)
+        map.isZoomEnabled = true
+        map.isScrollEnabled = true
+        map.isRotateEnabled = true
+        map.isPitchEnabled = true
+        // Close enough to see the trail at your feet, far enough to see the whole region.
+        map.cameraZoomRange = MKMapView.CameraZoomRange(minCenterCoordinateDistance: 150,
+                                                        maxCenterCoordinateDistance: 400_000)
+        map.showsCompass = false
+        map.setCamera(Self.camera(for: coordinate), animated: false)
+
+        // The compass on the right, below the weather: once you've moved the map and turned it away
+        // from north; a tap turns it back. Hidden while following, where the view is always the same.
+        let compass = MKCompassButton(mapView: map)
+        compass.compassVisibility = .hidden
+        context.coordinator.compass = compass
+        compass.translatesAutoresizingMaskIntoConstraints = false
+        map.addSubview(compass)
+        NSLayoutConstraint.activate([
+            compass.trailingAnchor.constraint(equalTo: map.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            compass.topAnchor.constraint(equalTo: map.safeAreaLayoutGuide.topAnchor, constant: 56),
+        ])
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
         let dark = context.environment.colorScheme == .dark
-        if context.coordinator.appliedDark != dark || context.coordinator.appliedStyle != style {
-            context.coordinator.appliedDark = dark
-            context.coordinator.appliedStyle = style
+        if coordinator.appliedDark != dark || coordinator.appliedStyle != style {
+            coordinator.appliedDark = dark
+            coordinator.appliedStyle = style
             MapLook.apply(to: map, dark: dark, style: style)
             MapLook.draw(points: [], on: map, dark: dark, style: style, units: .automatic, finished: false)
         }
-        guard let coord = coordinate else { return }
-        map.setCamera(camera(for: coord), animated: true)
+        coordinator.compass?.compassVisibility = isFollowing ? .hidden : .adaptive
+        // Follows you only until you move the map; Re-centre flies back (to the starting view over
+        // Toronto when your location isn't known yet).
+        guard isFollowing else { return }
+        let coord = coordinate ?? map.userLocation.location?.coordinate
+        let moved = coord.map { map.camera.centerCoordinate.distance(to: $0) > 5 } ?? false
+        if moved || !coordinator.wasFollowing {
+            map.setCamera(Self.camera(for: coord), animated: true)
+        }
+        coordinator.wasFollowing = true
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
+        var parent: HomeMapBackground
         var appliedDark: Bool?
         var appliedStyle: MapStyleSetting?
+        var wasFollowing = true
+        weak var compass: MKCompassButton?
+
+        init(parent: HomeMapBackground) {
+            self.parent = parent
+        }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
+
+        func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+            // A pan, pinch, turn or tilt by the user: stop following.
+            guard Self.userIsTouching(mapView) else { return }
+            wasFollowing = false
+            Task { @MainActor [weak self] in
+                guard let self, self.parent.isFollowing else { return }
+                self.parent.isFollowing = false
+            }
+        }
+
+        /// MKMapView has no "moved by the user" callback; its own gesture recognizers say so.
+        static func userIsTouching(_ map: MKMapView) -> Bool {
+            let recognizers = (map.subviews.first?.gestureRecognizers ?? []) + (map.gestureRecognizers ?? [])
+            return recognizers.contains { $0.state == .began || $0.state == .changed }
+        }
     }
 
-    private func camera(for coord: CLLocationCoordinate2D?) -> MKMapCamera {
+    /// The starting view: 3D, tilted, a little turned, about 2 km from your location.
+    static func camera(for coord: CLLocationCoordinate2D?) -> MKMapCamera {
         MKMapCamera(
             lookingAtCenter: coord ?? CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637),
             fromDistance: 2_200,
             pitch: 58,
             heading: 20
         )
+    }
+}
+
+private extension CLLocationCoordinate2D {
+    func distance(to other: CLLocationCoordinate2D) -> CLLocationDistance {
+        CLLocation(latitude: latitude, longitude: longitude)
+            .distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
     }
 }

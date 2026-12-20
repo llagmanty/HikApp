@@ -177,6 +177,22 @@ enum ScreenshotTour {
         },
     ]
 
+    /// The start screen as it looks after using the app in each of these places (Miguel's list).
+    static let cities: [(name: String, latitude: Double, longitude: Double)] = [
+        ("01-new-york", 40.7128, -74.0060), ("02-miami", 25.7617, -80.1918), ("03-bogota", 4.7110, -74.0721),
+        ("04-tokyo", 35.6762, 139.6503), ("05-montreal", 45.5019, -73.5674), ("06-vancouver", 49.2827, -123.1207),
+        ("07-madrid", 40.4168, -3.7038), ("08-boston", 42.3601, -71.0589), ("09-ottawa", 45.4215, -75.6972),
+        ("10-newmarket", 44.0592, -79.4613),
+    ]
+
+    static let citySteps: [Step] = cities.map { city in
+        Step(name: city.name, wait: 10) { _, _ in
+            TourDriver.shared.welcomeLandmark = Landmark.pick(near: CLLocation(latitude: city.latitude, longitude: city.longitude))
+            TourDriver.shared.welcomeFirstLaunch = false
+            TourDriver.shared.showWelcome = true
+        }
+    }
+
     /// The units setting before the tour, put back at the end.
     static var savedUnits: String?
 
@@ -215,6 +231,7 @@ enum ScreenshotTour {
         let chosen = folderName.hasPrefix("active") ? activeSteps
             : folderName.hasPrefix("stats") ? statsSteps
             : folderName.hasPrefix("welcome") ? welcomeSteps
+            : folderName.hasPrefix("cities") ? citySteps
             : steps
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -226,7 +243,9 @@ enum ScreenshotTour {
             for step in chosen {
                 step.before?(recorder, context)
                 try? await Task.sleep(for: .seconds(step.wait))
-                for style in [UIUserInterfaceStyle.dark, .light] {
+                // The start screen is always dark, so the cities need one capture each.
+                let styles: [UIUserInterfaceStyle] = folderName.hasPrefix("cities") ? [.dark] : [.dark, .light]
+                for style in styles {
                     setStyle(style)
                     // Long enough for the map to load tiles in the new style.
                     try? await Task.sleep(for: .milliseconds(2_200))
