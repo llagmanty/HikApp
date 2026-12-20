@@ -142,13 +142,13 @@ struct HomeMapBackground: UIViewRepresentable {
                 switch line.layer {
                 case .halo:
                     renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.12 : 0.1)
-                    renderer.lineWidth = 7
+                    renderer.lineWidth = 3.5
                 case .glow:
                     renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.42 : 0.32)
-                    renderer.lineWidth = 3.5
+                    renderer.lineWidth = 1.75
                 case .core:
                     renderer.strokeColor = darkBackdrop ? UIColor(hex: 0xF1FFD6) : UIColor(hex: 0x3B6E1E)
-                    renderer.lineWidth = 1.5
+                    renderer.lineWidth = 0.75
                 }
                 return renderer
             }
