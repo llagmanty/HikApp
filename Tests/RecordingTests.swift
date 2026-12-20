@@ -209,3 +209,18 @@ struct EffortTests {
         #expect(EffortProfile(points: line(count: 1)).latest == nil)
     }
 }
+
+@Suite("Bearing")
+struct BearingTests {
+    @Test func compassDirections() {
+        let here = CLLocationCoordinate2D(latitude: 43.6, longitude: -79.4)
+        let north = CLLocationCoordinate2D(latitude: 43.61, longitude: -79.4)
+        let east = CLLocationCoordinate2D(latitude: 43.6, longitude: -79.39)
+        let south = CLLocationCoordinate2D(latitude: 43.59, longitude: -79.4)
+        let west = CLLocationCoordinate2D(latitude: 43.6, longitude: -79.41)
+        #expect(abs(RouteGeometry.bearing(from: here, to: north) - 0) < 0.5)
+        #expect(abs(RouteGeometry.bearing(from: here, to: east) - 90) < 0.5)
+        #expect(abs(RouteGeometry.bearing(from: here, to: south) - 180) < 0.5)
+        #expect(abs(RouteGeometry.bearing(from: here, to: west) - 270) < 0.5)
+    }
+}

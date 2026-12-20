@@ -29,6 +29,9 @@ final class TourDriver {
     var showWelcome = false
     var welcomeLandmark: Landmark = .cnTower
     var welcomeFirstLaunch = true
+    /// The moving-map demo: where the replayed walk is now, and which way it's heading.
+    var replayLocation: CLLocation?
+    var replayCourse: CLLocationDirection = 0
 }
 
 /// Saves screenshots of the app in dark and light mode, for review after each phase.
@@ -215,6 +218,10 @@ enum ScreenshotTour {
             : steps
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if folderName.hasPrefix("moving") {
+            Task { @MainActor in await recordMovingDemo(recorder: recorder, to: folder) }
+            return
+        }
         Task { @MainActor in
             for step in chosen {
                 step.before?(recorder, context)
@@ -283,6 +290,58 @@ enum ScreenshotTour {
 
     private static func setStyle(_ style: UIUserInterfaceStyle) {
         windows.forEach { $0.overrideUserInterfaceStyle = style }
+    }
+
+    /// The moving-map demo: starts a session, then walks the sample route point by point (faster than
+    /// real time, with real timestamps) while the map follows heading-up, saving a frame at each step.
+    @MainActor
+    static func recordMovingDemo(recorder: SessionRecorder, to folder: URL) async {
+        savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+        UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+        setStyle(.dark)
+        TourDriver.shared.sampleWeather = true
+        // After the start screen has gone.
+        try? await Task.sleep(for: .seconds(4.5))
+        TourDriver.shared.showActiveSession = true
+        try? await Task.sleep(for: .seconds(2))
+
+        let route = sampleRoute()
+        recorder.debugSetStartDate(route[0].timestamp)
+        let warmUp = 26
+        for (index, location) in route.enumerated() {
+            recorder.debugHandle(location)
+            if index > 0 {
+                TourDriver.shared.replayCourse = RouteGeometry.bearing(from: route[index - 1].coordinate, to: location.coordinate)
+            }
+            TourDriver.shared.replayLocation = location
+            if index < warmUp { continue }
+            if index == warmUp {
+                // Let the map settle and load tiles at the first position.
+                try? await Task.sleep(for: .seconds(3))
+            }
+            try? await Task.sleep(for: .milliseconds(160))
+            captureFrame(to: folder.appendingPathComponent(String(format: "frame-%03d.jpg", index - warmUp)))
+            if index - warmUp >= 80 { break }
+        }
+
+        TourDriver.shared.replayLocation = nil
+        TourDriver.shared.showActiveSession = false
+        TourDriver.shared.sampleWeather = false
+        recorder.discard()
+        UserDefaults.standard.set(savedUnits, forKey: UnitSystem.storageKey)
+        setStyle(.unspecified)
+        try? Data("done".utf8).write(to: folder.appendingPathComponent("DONE"))
+    }
+
+    /// The whole screen at 1×, as a JPEG, for an animation.
+    private static func captureFrame(to url: URL) {
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        try? image.jpegData(compressionQuality: 0.85)?.write(to: url)
     }
 
     /// Quick frames of the middle of the screen, for a short clip of an animation.

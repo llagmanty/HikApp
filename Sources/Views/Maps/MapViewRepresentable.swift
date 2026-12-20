@@ -134,16 +134,27 @@ final class TagAnnotationView: MKAnnotationView {
     }
 }
 
-/// Where you are now, as in the reference: a map pin in a soft circle with a dashed edge,
-/// tinted with the current effort.
-final class PositionAnnotationView: MKAnnotationView {
-    private let halo = UIView()
-    private let ring = CAShapeLayer()
-    private let pin = UIImageView()
-    static let size: CGFloat = 54
+/// Where you are now, as a navigation arrow: an arrowhead in the current effort colour with a
+/// porcelain edge and a soft glow, pointing the way you're moving, over a slowly pulsing halo.
+final class NavigationArrowView: MKAnnotationView {
+    private let halo = CALayer()
+    private let pulse = CALayer()
+    private let arrow = CAShapeLayer()
+    static let size: CGFloat = 64
 
     var effort: Effort? {
         didSet { applyColour() }
+    }
+
+    /// Radians clockwise from the top of the screen.
+    var angle: CGFloat = 0 {
+        didSet {
+            guard abs(angle - oldValue) > 0.001 else { return }
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.25)
+            arrow.setAffineTransform(CGAffineTransform(rotationAngle: angle))
+            CATransaction.commit()
+        }
     }
 
     override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
@@ -151,40 +162,79 @@ final class PositionAnnotationView: MKAnnotationView {
         let size = Self.size
         frame = CGRect(x: 0, y: 0, width: size, height: size)
         backgroundColor = .clear
-        halo.frame = bounds
-        halo.layer.cornerRadius = size / 2
-        ring.path = UIBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1)).cgPath
-        ring.fillColor = UIColor.clear.cgColor
-        ring.strokeColor = UIColor.white.withAlphaComponent(0.75).cgColor
-        ring.lineWidth = 1.2
-        ring.lineDashPattern = [4, 4]
-        pin.image = UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold))
-        pin.tintColor = .white
-        pin.contentMode = .center
-        pin.frame = bounds
-        pin.layer.shadowColor = UIColor.black.cgColor
-        pin.layer.shadowOpacity = 0.4
-        pin.layer.shadowRadius = 3
-        pin.layer.shadowOffset = .zero
-        addSubview(halo)
-        layer.addSublayer(ring)
-        addSubview(pin)
+
+        pulse.frame = bounds
+        pulse.cornerRadius = size / 2
+        halo.frame = bounds.insetBy(dx: 12, dy: 12)
+        halo.cornerRadius = halo.bounds.width / 2
+
+        // Tip at the top, two wings and a notch, like the reference's arrow.
+        let a = CGRect(x: 0, y: 0, width: 30, height: 34)
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: a.midX, y: 1))
+        path.addLine(to: CGPoint(x: a.maxX - 2, y: a.maxY - 2))
+        path.addLine(to: CGPoint(x: a.midX, y: a.maxY - 9))
+        path.addLine(to: CGPoint(x: 2, y: a.maxY - 2))
+        path.close()
+        arrow.bounds = a
+        arrow.position = CGPoint(x: size / 2, y: size / 2)
+        arrow.path = path.cgPath
+        arrow.lineJoin = .round
+        arrow.lineWidth = 2.5
+        arrow.strokeColor = UIColor(hex: 0xEDEED7).cgColor
+        arrow.shadowOpacity = 0.9
+        arrow.shadowRadius = 8
+        arrow.shadowOffset = .zero
+
+        layer.addSublayer(pulse)
+        layer.addSublayer(halo)
+        layer.addSublayer(arrow)
         displayPriority = .required
-        applyColour()
         accessibilityLabel = "Your position"
+        applyColour()
+        startPulse()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func applyColour() {
         let color = UIColor.effort(effort, darkBackdrop: true)
-        halo.backgroundColor = color.withAlphaComponent(0.28)
-        halo.layer.shadowColor = color.cgColor
-        halo.layer.shadowOpacity = 0.6
-        halo.layer.shadowRadius = 10
-        halo.layer.shadowOffset = .zero
+        pulse.backgroundColor = color.withAlphaComponent(0.35).cgColor
+        halo.backgroundColor = color.withAlphaComponent(0.22).cgColor
+        arrow.fillColor = color.cgColor
+        arrow.shadowColor = color.cgColor
+    }
+
+    private func startPulse() {
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            pulse.opacity = 0
+            return
+        }
+        let scale = CABasicAnimation(keyPath: "transform.scale")
+        scale.fromValue = 0.55
+        scale.toValue = 1.0
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0.9
+        fade.toValue = 0
+        let group = CAAnimationGroup()
+        group.animations = [scale, fade]
+        group.duration = 1.8
+        group.repeatCount = .infinity
+        group.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        group.isRemovedOnCompletion = false
+        pulse.add(group, forKey: "pulse")
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        startPulse()
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// The replayed position in the moving-map demo (the simulator has no real walk to follow).
+nonisolated final class ReplayAnnotation: MKPointAnnotation {}
+#endif
 
 /// Which map the app shows. Satellite (3D terrain) is the default; Standard is the muted map.
 nonisolated enum MapStyleSetting: String, CaseIterable, Identifiable, Sendable {
@@ -407,11 +457,19 @@ struct MapViewRepresentable: UIViewRepresentable {
             map.setUserTrackingMode(.followWithHeading, animated: true)
         }
 
+        var replaying = false
+        #if DEBUG && targetEnvironment(simulator)
+        if let replay = TourDriver.shared.replayLocation {
+            replaying = true
+            showReplay(replay, course: TourDriver.shared.replayCourse, on: map, coordinator: coordinator)
+        }
+        #endif
+
         // Redraw only when the route changed. Pauses leave a gap; each stretch takes its effort colour.
         guard coordinator.drawnPointCount != points.count else { return }
         coordinator.drawnPointCount = points.count
         // Until GPS shows the user, keep the route in view.
-        if map.userLocation.location == nil, points.count > 1 {
+        if !replaying, map.userLocation.location == nil, points.count > 1 {
             let coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
             let rect = MKPolyline(coordinates: coords, count: coords.count).boundingMapRect
             map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 160, left: 50, bottom: 300, right: 50), animated: false)
@@ -419,7 +477,30 @@ struct MapViewRepresentable: UIViewRepresentable {
         let latest = MapLook.draw(points: points, on: map, dark: dark, style: style, units: units, finished: false)
         coordinator.latestEffort = latest
         coordinator.positionView?.effort = latest
+        coordinator.updateArrow(in: map)
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// The moving-map demo: an arrow at the replayed position, and the camera following it
+    /// heading-up, as during a real walk.
+    private func showReplay(_ location: CLLocation, course: CLLocationDirection, on map: MKMapView, coordinator: Coordinator) {
+        map.showsUserLocation = false
+        let annotation: ReplayAnnotation
+        if let existing = coordinator.replayAnnotation {
+            annotation = existing
+        } else {
+            annotation = ReplayAnnotation()
+            coordinator.replayAnnotation = annotation
+            map.addAnnotation(annotation)
+        }
+        annotation.coordinate = location.coordinate
+        let camera = MKMapCamera(lookingAtCenter: location.coordinate, fromDistance: 520, pitch: 55, heading: course)
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveLinear, .beginFromCurrentState]) {
+            map.camera = camera
+        }
+        coordinator.positionView?.angle = 0
+    }
+    #endif
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -431,13 +512,17 @@ struct MapViewRepresentable: UIViewRepresentable {
         private var centeredOnce = false
         var drawnPointCount = -1
         var latestEffort: Effort?
-        weak var positionView: PositionAnnotationView?
+        weak var positionView: NavigationArrowView?
+        #if DEBUG && targetEnvironment(simulator)
+        var replayAnnotation: ReplayAnnotation?
+        #endif
 
         init(parent: MapViewRepresentable) {
             self.parent = parent
         }
 
         func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
+            updateArrow(in: mapView)
             guard !centeredOnce, let loc = userLocation.location else { return }
             centeredOnce = true
             // 3D camera on the first real fix.
@@ -460,18 +545,48 @@ struct MapViewRepresentable: UIViewRepresentable {
             }
         }
 
+        /// Points the arrow the way you're moving: the GPS course, or the direction of the last stretch
+        /// of the route, against the way the map is turned.
+        func updateArrow(in map: MKMapView) {
+            guard let view = positionView else { return }
+            var course: CLLocationDirection?
+            if let location = map.userLocation.location, location.course >= 0, location.speed > 0.3 {
+                course = location.course
+            }
+            #if DEBUG && targetEnvironment(simulator)
+            if replayAnnotation != nil { course = nil }
+            #endif
+            if course == nil, parent.points.count > 1 {
+                let a = parent.points[parent.points.count - 2], b = parent.points[parent.points.count - 1]
+                course = RouteGeometry.bearing(
+                    from: CLLocationCoordinate2D(latitude: a.latitude, longitude: a.longitude),
+                    to: CLLocationCoordinate2D(latitude: b.latitude, longitude: b.longitude))
+            }
+            guard let course else { return }
+            view.angle = CGFloat((course - map.camera.heading) * .pi / 180)
+        }
+
+        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+            updateArrow(in: mapView)
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            if annotation is MKUserLocation {
+            var isPosition = annotation is MKUserLocation
+            #if DEBUG && targetEnvironment(simulator)
+            isPosition = isPosition || annotation is ReplayAnnotation
+            #endif
+            if isPosition {
                 let id = "position"
-                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? PositionAnnotationView
-                    ?? PositionAnnotationView(annotation: annotation, reuseIdentifier: id)
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? NavigationArrowView
+                    ?? NavigationArrowView(annotation: annotation, reuseIdentifier: id)
                 view.annotation = annotation
                 view.effort = latestEffort
                 positionView = view
+                updateArrow(in: mapView)
                 return view
             }
             return MapLook.view(for: annotation, in: mapView)
