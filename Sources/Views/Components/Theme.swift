@@ -415,3 +415,45 @@ struct DetailTag: View {
             .imageScale(.small)
     }
 }
+
+// MARK: - Appearance
+
+/// The app's appearance (Miguel, Dec 20 2026): follow the iPhone, or always light or always dark.
+/// Set on the app's windows, so every screen, sheet and system control follows it at once.
+nonisolated enum AppTheme: String, CaseIterable, Identifiable, Sendable {
+    case system, light, dark
+
+    static let storageKey = "appTheme"
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    var interfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    /// The choice saved in Settings.
+    static var stored: AppTheme {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(AppTheme.init(rawValue:)) ?? .system
+    }
+
+    @MainActor
+    func apply() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = interfaceStyle
+            }
+        }
+    }
+}

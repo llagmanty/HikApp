@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Query private var sessions: [Session]
 
+    @AppStorage(AppTheme.storageKey) private var theme: AppTheme = .system
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
     @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
     @AppStorage(HealthKitManager.enabledKey) private var healthEnabled = true
@@ -21,6 +22,7 @@ struct SettingsView: View {
             ScrollViewReader { proxy in
                 Form {
                     Group {
+                        appearanceSection
                         unitsSection
                         mapSection
                         healthSection
@@ -68,6 +70,20 @@ struct SettingsView: View {
     }
 
     // MARK: - Sections
+
+    private var appearanceSection: some View {
+        Section {
+            Picker("Appearance", selection: $theme) {
+                ForEach(AppTheme.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("System follows your iPhone's light and dark setting. Panels over satellite maps stay dark in every theme, so they're easy to read on the imagery.")
+        }
+    }
 
     private var unitsSection: some View {
         Section {

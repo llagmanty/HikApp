@@ -12,6 +12,7 @@ struct HikApp: App {
     @State private var watchLink: WatchLink
     @State private var history = HistoryStore()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AppTheme.storageKey) private var theme: AppTheme = .system
 
     init() {
         let recorder = SessionRecorder()
@@ -40,6 +41,9 @@ struct HikApp: App {
             .environmentObject(locationManager)
             .environmentObject(healthKitManager)
             .environmentObject(weatherManager)
+            // Light, Dark or System, from Settings.
+            .onAppear { theme.apply() }
+            .onChange(of: theme) { _, theme in theme.apply() }
         }
         .onChange(of: scenePhase) { _, phase in
             // Save the session in progress whenever the app leaves the screen.

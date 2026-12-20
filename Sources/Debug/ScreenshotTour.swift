@@ -218,6 +218,17 @@ enum ScreenshotTour {
         },
     ]
 
+    /// Settings, top, with the appearance choice.
+    static let settingsSteps: [Step] = [
+        Step(name: "01-settings", wait: 5) { _, _ in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                TourDriver.shared.showSettings = true
+            }
+        },
+    ]
+
     /// Trails nearby with open data, around the Oak Ridges Moraine north of Vaughan.
     static let trailSteps: [Step] = [
         Step(name: "01-list", wait: 12) { _, _ in
@@ -283,6 +294,7 @@ enum ScreenshotTour {
             : folderName.hasPrefix("cities") ? citySteps
             : folderName.hasPrefix("trails") ? trailSteps
             : folderName.hasPrefix("hub") ? hubSteps
+            : folderName.hasPrefix("settings") ? settingsSteps
             : steps
         if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {
             TourDriver.shared.skipStart = true
@@ -305,7 +317,7 @@ enum ScreenshotTour {
                     try? await Task.sleep(for: .milliseconds(2_200))
                     capture(to: folder.appendingPathComponent("\(step.name)-\(style == .dark ? "dark" : "light").png"))
                 }
-                setStyle(.unspecified)
+                AppTheme.stored.apply()
                 if step.name == "01-first-launch" {
                     let frames = folder.appendingPathComponent("walk")
                     try? FileManager.default.createDirectory(at: frames, withIntermediateDirectories: true)
