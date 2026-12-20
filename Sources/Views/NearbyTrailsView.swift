@@ -211,7 +211,7 @@ struct NearbyTrailsView: View {
                         .listRowBackground(Color.cardBackground)
                     }
                 } footer: {
-                    Text("From Apple Maps, within \(Self.radius.formattedDistance(units)) of you. Tap one to see it on the map.")
+                    Text("From Apple Maps, within \(Self.radius.formattedDistance(units)) of you. Tap one to see it on the map and the routes you can download there.")
                 }
             }
             .listStyle(.insetGrouped)
@@ -301,7 +301,7 @@ private struct TrailRow: View {
 
 // MARK: - Open trail data
 
-private struct OpenTrailRow: View {
+struct OpenTrailRow: View {
     let trail: OpenTrail
     let distance: CLLocationDistance?
     let units: UnitSystem

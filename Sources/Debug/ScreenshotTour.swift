@@ -38,6 +38,8 @@ final class TourDriver {
     var showNearby = false
     /// The Hiker Hub, open over Home.
     var showHub = false
+    /// Opens the trail card for the first Apple Maps result for this search.
+    var showPlaceQuery: String?
     var nearbyFilter: String?
     var openFirstOpenTrail = false
     var downloadOpenTrail = false
@@ -229,6 +231,17 @@ enum ScreenshotTour {
         },
     ]
 
+    /// The trail card for an Apple Maps trail, with the routes that can be downloaded there.
+    static let placeSteps: [Step] = [
+        Step(name: "01-card", wait: 12) { _, _ in
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            SavedTrailStore.shared.deleteAll()
+            TourDriver.shared.tourCenter = CLLocationCoordinate2D(latitude: 43.93, longitude: -79.60)
+            TourDriver.shared.showPlaceQuery = "Oak Ridges Trail Happy Valley"
+        },
+    ]
+
     /// Trails nearby with open data, around the Oak Ridges Moraine north of Vaughan.
     static let trailSteps: [Step] = [
         Step(name: "01-list", wait: 12) { _, _ in
@@ -294,6 +307,7 @@ enum ScreenshotTour {
             : folderName.hasPrefix("cities") ? citySteps
             : folderName.hasPrefix("trails") ? trailSteps
             : folderName.hasPrefix("hub") ? hubSteps
+            : folderName.hasPrefix("place") ? placeSteps
             : folderName.hasPrefix("settings") ? settingsSteps
             : steps
         if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {
@@ -342,6 +356,7 @@ enum ScreenshotTour {
             TourDriver.shared.welcomeFirstLaunch = true
             TourDriver.shared.showNearby = false
             TourDriver.shared.showHub = false
+            TourDriver.shared.showPlaceQuery = nil
             TourDriver.shared.nearbyFilter = nil
             TourDriver.shared.openFirstOpenTrail = false
             TourDriver.shared.downloadOpenTrail = false

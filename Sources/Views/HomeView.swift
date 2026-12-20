@@ -177,8 +177,16 @@ struct HomeView: View {
                 shownTrail = trail
             }
         }
-        // Apple Maps' own card for a trail or park: photos, hours, directions in Maps.
-        .mapItemDetailSheet(item: $selectedPlace, displaysMap: false)
+        // A trail or park from Apple Maps: directions, and the open data routes there to download.
+        .sheet(isPresented: Binding(get: { selectedPlace != nil }, set: { if !$0 { selectedPlace = nil } })) {
+            if let place = selectedPlace {
+                TrailPlaceView(item: place, userLocation: nearbyCenter) { trail in
+                    mapFollowing = false
+                    focusPlace = nil
+                    shownTrail = trail
+                }
+            }
+        }
         .onChange(of: mapFollowing) { _, following in
             if following {
                 focusPlace = nil
@@ -209,6 +217,17 @@ struct HomeView: View {
         }
         .onChange(of: TourDriver.shared.showSettings) { _, show in
             showingSettings = show
+        }
+        .onChange(of: TourDriver.shared.showPlaceQuery) { _, query in
+            guard let query else { return }
+            Task { @MainActor in
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = query
+                if let center = nearbyCenter {
+                    request.region = MKCoordinateRegion(center: center, latitudinalMeters: 20_000, longitudinalMeters: 20_000)
+                }
+                selectedPlace = try? await MKLocalSearch(request: request).start().mapItems.first
+            }
         }
         .onChange(of: TourDriver.shared.showHub) { _, show in
             showingHub = show
