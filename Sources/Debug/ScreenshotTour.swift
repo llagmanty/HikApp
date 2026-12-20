@@ -27,6 +27,8 @@ final class TourDriver {
     var scrollStatsToEnd = false
     /// Shows the start screen, held open, for this landmark.
     var showWelcome = false
+    /// Goes straight to Home: the real start screen now runs 30 seconds, longer than a tour waits.
+    var skipStart = false
     var welcomeLandmark: Landmark = .cnTower
     var welcomeFirstLaunch = true
     /// The moving-map demo: where the replayed walk is now, and which way it's heading.
@@ -233,6 +235,9 @@ enum ScreenshotTour {
             : folderName.hasPrefix("welcome") ? welcomeSteps
             : folderName.hasPrefix("cities") ? citySteps
             : steps
+        if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {
+            TourDriver.shared.skipStart = true
+        }
         let folder = root.appendingPathComponent(folderName.isEmpty ? "latest" : folderName)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if folderName.hasPrefix("moving") {

@@ -17,7 +17,7 @@ struct ContentView: View {
             if let tour = tourStart {
                 WelcomeView(landmark: tour.landmark, firstLaunch: tour.firstLaunch) { }
                     .id(tour.landmark.name + String(tour.firstLaunch))
-            } else if showStart && !recorder.isActive {
+            } else if showStart && !recorder.isActive && !tourSkipsStart {
                 WelcomeView(landmark: landmark, firstLaunch: firstLaunch) {
                     hasSeenWelcome = true
                     withAnimation(.easeInOut(duration: 0.5)) {
@@ -31,6 +31,14 @@ struct ContentView: View {
         .tint(Palette.accent)
         #if DEBUG && targetEnvironment(simulator)
         .task { ScreenshotTour.runIfRequested(recorder: recorder, context: context) }
+        #endif
+    }
+
+    private var tourSkipsStart: Bool {
+        #if DEBUG && targetEnvironment(simulator)
+        TourDriver.shared.skipStart
+        #else
+        false
         #endif
     }
 
