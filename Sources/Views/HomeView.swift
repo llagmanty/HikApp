@@ -15,6 +15,9 @@ struct HomeView: View {
     @State private var showingHistory = false
     @State private var showingSettings = false
     @State private var showingStats = false
+    /// The Hiker Hub, and the screen chosen in it (opened once the hub has slid away).
+    @State private var showingHub = false
+    @State private var hubChoice: HubDestination?
     /// The map follows you until you move it; Re-centre brings it back.
     @State private var mapFollowing = true
     /// Trails and parks from Apple Maps: the Nearby list, the place the map flies to, and the place
@@ -113,6 +116,14 @@ struct HomeView: View {
                 SessionArchive.save(session, kind: kind, context: context, health: healthKitManager)
             } onDiscard: {}
         }
+        .sheet(isPresented: $showingHub, onDismiss: openHubChoice) {
+            let week = StatsCalculator.summary(of: sessions.map(\.stat), period: .week, containing: Date())
+            HikerHubView(sessionCount: sessions.count, weekDistance: week.distance.formattedDistance(units),
+                         downloadedTrails: trailStore.trails.count, units: units, mapStyle: mapStyle) { choice in
+                hubChoice = choice
+                showingHub = false
+            }
+        }
         .sheet(isPresented: $showingHistory) {
             HistoryView()
                 .modelContext(context)
@@ -152,14 +163,10 @@ struct HomeView: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            // A rail of small square buttons, as on the Tesar map.
-            VStack(spacing: 8) {
-                RailButton(title: "Trails nearby", systemImage: "figure.hiking") { showingNearby = true }
-                RailButton(title: "History", systemImage: "clock.arrow.circlepath") { showingHistory = true }
-                RailButton(title: "Stats", systemImage: "chart.bar") { showingStats = true }
-                RailButton(title: "Settings", systemImage: "gearshape") { showingSettings = true }
-            }
-            .overMap(mapStyle)
+            // One button for everything but recording: the Hiker Hub (trails, history, stats, settings).
+            RailButton(title: "Hiker Hub", systemImage: "figure.hiking") { showingHub = true }
+                .accessibilityHint("Trails and parks, history, stats and settings")
+                .overMap(mapStyle)
             .padding(.leading, 16)
             .padding(.top, 4)
         }
@@ -187,6 +194,9 @@ struct HomeView: View {
         }
         .onChange(of: TourDriver.shared.showSettings) { _, show in
             showingSettings = show
+        }
+        .onChange(of: TourDriver.shared.showHub) { _, show in
+            showingHub = show
         }
         .onChange(of: TourDriver.shared.showNearby) { _, show in
             showingNearby = show
@@ -228,6 +238,18 @@ struct HomeView: View {
 
     /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
     /// where data goes), a small bar per day, and Start.
+    /// Opens the screen picked in the Hiker Hub, after the hub has closed (one sheet at a time).
+    private func openHubChoice() {
+        guard let choice = hubChoice else { return }
+        hubChoice = nil
+        switch choice {
+        case .trails: showingNearby = true
+        case .history: showingHistory = true
+        case .stats: showingStats = true
+        case .settings: showingSettings = true
+        }
+    }
+
     /// Where Trails nearby looks: you (or, in the screenshot tour, a set place).
     private var nearbyCenter: CLLocationCoordinate2D? {
         #if DEBUG && targetEnvironment(simulator)

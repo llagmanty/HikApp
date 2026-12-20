@@ -36,6 +36,8 @@ final class TourDriver {
     var replayCourse: CLLocationDirection = 0
     /// Trails nearby: open the list, pick a tab, open the first open data trail, download it, show it.
     var showNearby = false
+    /// The Hiker Hub, open over Home.
+    var showHub = false
     var nearbyFilter: String?
     var openFirstOpenTrail = false
     var downloadOpenTrail = false
@@ -203,6 +205,19 @@ enum ScreenshotTour {
         }
     }
 
+    /// Home with its one button, then the Hiker Hub open over it.
+    static let hubSteps: [Step] = [
+        Step(name: "01-home", wait: 6.5) { _, context in
+            TourDriver.shared.sampleWeather = true
+            savedUnits = UserDefaults.standard.string(forKey: UnitSystem.storageKey)
+            UserDefaults.standard.set(UnitSystem.metric.rawValue, forKey: UnitSystem.storageKey)
+            seededSessions = seedHistory(in: context)
+        },
+        Step(name: "02-hub", wait: 2) { _, _ in
+            TourDriver.shared.showHub = true
+        },
+    ]
+
     /// Trails nearby with open data, around the Oak Ridges Moraine north of Vaughan.
     static let trailSteps: [Step] = [
         Step(name: "01-list", wait: 12) { _, _ in
@@ -267,6 +282,7 @@ enum ScreenshotTour {
             : folderName.hasPrefix("welcome") ? welcomeSteps
             : folderName.hasPrefix("cities") ? citySteps
             : folderName.hasPrefix("trails") ? trailSteps
+            : folderName.hasPrefix("hub") ? hubSteps
             : steps
         if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {
             TourDriver.shared.skipStart = true
@@ -313,6 +329,7 @@ enum ScreenshotTour {
             TourDriver.shared.welcomeLandmark = .cnTower
             TourDriver.shared.welcomeFirstLaunch = true
             TourDriver.shared.showNearby = false
+            TourDriver.shared.showHub = false
             TourDriver.shared.nearbyFilter = nil
             TourDriver.shared.openFirstOpenTrail = false
             TourDriver.shared.downloadOpenTrail = false
