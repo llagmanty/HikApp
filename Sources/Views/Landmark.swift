@@ -20,7 +20,7 @@ nonisolated struct Landmark: Equatable, Sendable {
 
     /// First-time users, and anyone whose last place is unknown, see the CN Tower.
     static let cnTower = Landmark(name: "CN Tower", city: "Toronto", population: 6.7,
-                                  latitude: 43.6426, longitude: -79.3871, distance: 2_100)
+                                  latitude: 43.6426, longitude: -79.3876, distance: 2_500)   // aimed where Apple's 3D tower stands
 
     /// How far away a bigger city still wins over a closer one.
     static let nearbyRadius: CLLocationDistance = 150_000

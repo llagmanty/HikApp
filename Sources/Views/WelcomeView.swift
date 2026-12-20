@@ -14,7 +14,8 @@ struct WelcomeView: View {
     let firstLaunch: Bool
     let onFinish: () -> Void
 
-    private var duration: Double { firstLaunch ? 4 : 3 }
+    /// About 30 seconds on every launch (Miguel), so the orbit can be watched; a tap still skips it.
+    private var duration: Double { 30 }
     @State private var start = Date()
     @State private var appeared = false
     @State private var camera: MapCameraPosition = .automatic
@@ -68,10 +69,17 @@ struct WelcomeView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.8, bounce: 0.2)) {
                 appeared = true
             }
+        }
+        .task {
             guard !reduceMotion else { return }
-            // A slow turn around the landmark, 1° a second.
-            withAnimation(.linear(duration: 30)) {
-                camera = .camera(orbit(heading: 15))
+            // A slow turn around the landmark, 1° a second, in one-second steps: one long animation
+            // moves the map's centre in a straight line between the two ends, which drifts the
+            // landmark off the middle of the screen; short steps keep it centred all the way round.
+            for step in 1...Int(duration) {
+                withAnimation(.linear(duration: 1)) {
+                    camera = .camera(orbit(heading: -15 + Double(step)))
+                }
+                guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
             }
         }
         .task {
@@ -87,12 +95,12 @@ struct WelcomeView: View {
     /// The camera looks at a point a little in front of the landmark, so the landmark stands in the
     /// open upper half of the screen, above the title.
     private func orbit(heading: Double) -> MapCamera {
-        let back = landmark.distance * 0.16
+        let back = landmark.distance * 0.05
         let bearing = (heading + 180) * .pi / 180
         let latitude = landmark.latitude + back * cos(bearing) / 111_320
         let longitude = landmark.longitude + back * sin(bearing) / (111_320 * cos(landmark.latitude * .pi / 180))
         return MapCamera(centerCoordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-                         distance: landmark.distance, heading: heading, pitch: 65)
+                         distance: landmark.distance, heading: heading, pitch: 62)
     }
 
     private var landmarkMap: some View {
