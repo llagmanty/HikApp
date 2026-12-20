@@ -79,7 +79,12 @@ struct HomeView: View {
             .animation(.easeInOut(duration: 0.25), value: shownTrail?.id)
         }
         .overlay(alignment: .top) {
-            WeatherWidget(
+            // The top bar: the Hiker Hub button and the weather, the same height (48 pt), centred on
+            // one line and spanning the same 16 pt margins as the panel below.
+            HStack(spacing: 8) {
+                RailButton(title: "Hiker Hub", systemImage: "figure.hiking", size: 48) { showingHub = true }
+                    .accessibilityHint("Trails and parks, history, stats and settings")
+                WeatherWidget(
                 temperature: weatherManager.temperature,
                 symbolName: weatherManager.symbolName,
                 isFetching: weatherManager.isFetching,
@@ -94,13 +99,13 @@ struct HomeView: View {
                 guard let loc = locationManager.currentLocation else { return }
                 Task { await weatherManager.fetchIfNeeded(for: loc) }
             }
+                // Always on Home (Miguel, Dec 20): with readings, or with dashes while they load.
+                // Only the Weather switch in Settings hides it.
+                .opacity(weatherEnabled ? 1 : 0)
+            }
             .overMap(mapStyle)
+            .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.leading, 72)
-            .padding(.trailing, 16)
-            // Always on Home (Miguel, Dec 20): with readings, or with dashes while they load.
-            // Only the Weather switch in Settings hides it.
-            .opacity(weatherEnabled ? 1 : 0)
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
             guard weatherEnabled else {
@@ -179,14 +184,6 @@ struct HomeView: View {
                 focusPlace = nil
                 shownTrail = nil
             }
-        }
-        .overlay(alignment: .topLeading) {
-            // One button for everything but recording: the Hiker Hub (trails, history, stats, settings).
-            RailButton(title: "Hiker Hub", systemImage: "figure.hiking") { showingHub = true }
-                .accessibilityHint("Trails and parks, history, stats and settings")
-                .overMap(mapStyle)
-            .padding(.leading, 16)
-            .padding(.top, 4)
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
             if status == .authorizedWhenInUse || status == .authorizedAlways {

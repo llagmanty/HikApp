@@ -360,15 +360,17 @@ struct OutlineButtonStyle: ButtonStyle {
 struct RailButton: View {
     let title: String
     let systemImage: String
+    /// 44 pt on maps; 48 pt where it sits beside the 48 pt weather widget, so the two line up.
+    var size: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .regular))
+                .font(.system(size: size > 44 ? 18 : 16, weight: .regular))
                 .foregroundStyle(Palette.primary)
-                .frame(width: 44, height: 44)
-                .glassSurface(radius: 12)
+                .frame(width: size, height: size)
+                .glassSurface(radius: size > 44 ? 16 : 12)
         }
         .accessibilityLabel(title)
     }

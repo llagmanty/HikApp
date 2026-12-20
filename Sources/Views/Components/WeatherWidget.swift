@@ -57,6 +57,7 @@ struct WeatherWidget: View {
             }
         }
         .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
         .frame(height: 48)
         .glassSurface(radius: 24)
         .contentShape(Rectangle())
@@ -103,5 +104,7 @@ struct WeatherWidget: View {
             .minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 7)
+        // Three equal columns, so the readings sit evenly across the full width.
+        .frame(maxWidth: .infinity)
     }
 }
