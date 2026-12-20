@@ -190,10 +190,12 @@ nonisolated struct EffortProfile: Sendable {
         return smoothed(result)
     }
 
-    /// Averages each altitude with its neighbours, so GPS noise doesn't read as climbing.
+    /// Averages each altitude with its neighbours, so GPS noise doesn't read as climbing. The window
+    /// stays centred (it narrows towards the ends), so a steady climb isn't flattened at the last point.
     private static func smoothedAltitudes(_ points: [TrackPoint]) -> [Double] {
         points.indices.map { index in
-            let range = max(0, index - 2)...min(points.count - 1, index + 2)
+            let width = min(2, index, points.count - 1 - index)
+            let range = (index - width)...(index + width)
             return points[range].map(\.altitude).reduce(0, +) / Double(range.count)
         }
     }

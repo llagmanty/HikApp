@@ -194,7 +194,7 @@ struct EffortTests {
     @Test func markersTakeTheEffortOfTheirKilometre() {
         let easy = line(count: 101, spacing: 10, seconds: 8)              // 1 km easy
         let end = easy.last!
-        let hard = line(count: 101, spacing: 10, seconds: 10, climb: 1,    // 1 km at 10 %, 1 m/s
+        let hard = line(count: 102, spacing: 10, seconds: 10, climb: 1,    // just over 1 km at 10 %, 1 m/s
                         from: (end.latitude, end.altitude, end.timestamp.timeIntervalSince1970))
         let profile = EffortProfile(points: easy + hard.dropFirst())
         let markers = profile.markers(every: 1_000)
