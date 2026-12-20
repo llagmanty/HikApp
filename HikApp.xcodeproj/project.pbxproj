@@ -32,6 +32,7 @@
 		HH0100000000000000000011 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0100000000000000000001 /* Theme.swift */; };
 		HH0200000000000000000011 /* IslandPill.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0200000000000000000001 /* IslandPill.swift */; };
 		HH0300000000000000000011 /* ElevationProfileChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = HH0300000000000000000001 /* ElevationProfileChart.swift */; };
+		PV0000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = PV0000000000000000000001 /* PrivacyInfo.xcprivacy */; };
 		AA000000000000000000002D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001D /* Assets.xcassets */; };
 		AA000000000000000000002E /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000001E /* WelcomeView.swift */; };
 		KK0100000000000000000011 /* Landmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0100000000000000000001 /* Landmark.swift */; };
@@ -108,6 +109,7 @@
 		WW0000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		WW0000000000000000000016 /* HikAppWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HikAppWatch.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000004 /* HikApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HikApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		PV0000000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000011 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		AA0000000000000000000012 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 				AA0000000000000000000011 /* App.swift */,
 				AA0000000000000000000012 /* ContentView.swift */,
 				AA0000000000000000000010 /* Info.plist */,
+				PV0000000000000000000001 /* PrivacyInfo.xcprivacy */,
 				AA0000000000000000000044 /* HikApp.entitlements */,
 				AA0000000000000000000031 /* Models */,
 				AA0000000000000000000032 /* Managers */,
@@ -493,6 +496,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA000000000000000000002D /* Assets.xcassets in Resources */,
+				PV0000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

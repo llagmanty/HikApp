@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 
 	<key>NSMotionUsageDescription</key>
 	<string>HikApp counts your steps and uses the barometer to measure climbing while you record a hike or walk. This data stays on your iPhone.</string>
