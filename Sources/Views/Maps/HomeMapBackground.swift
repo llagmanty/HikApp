@@ -68,14 +68,15 @@ struct HomeMapBackground: UIViewRepresentable {
         let trailIDs = savedTrails.map(\.id)
         if coordinator.drawnTrails != trailIDs {
             coordinator.drawnTrails = trailIDs
-            map.removeOverlays(map.overlays.filter { $0 is SavedTrailLine || $0 is SavedTrailCasing })
+            map.removeOverlays(map.overlays.filter { $0 is SavedTrailLine })
             let lines = savedTrails.flatMap(\.coordinateLines).filter { $0.count > 1 }
-            // A dark casing first, then the dashed line on top, so it reads on any imagery.
-            for line in lines {
-                map.addOverlay(SavedTrailCasing(coordinates: line, count: line.count), level: .aboveRoads)
-            }
-            for line in lines {
-                map.addOverlay(SavedTrailLine(coordinates: line, count: line.count), level: .aboveRoads)
+            // A wide faint halo, then a soft glow, then a thin bright core on top.
+            for layer in SavedTrailLine.Layer.allCases {
+                for line in lines {
+                    let overlay = SavedTrailLine(coordinates: line, count: line.count)
+                    overlay.layer = layer
+                    map.addOverlay(overlay, level: .aboveRoads)
+                }
             }
         }
         coordinator.compass?.compassVisibility = isFollowing ? .hidden : .adaptive
@@ -130,24 +131,25 @@ struct HomeMapBackground: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             let darkBackdrop = (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false)
-            if let casing = overlay as? SavedTrailCasing {
-                let renderer = MKPolylineRenderer(polyline: casing)
-                renderer.strokeColor = UIColor(white: 0, alpha: darkBackdrop ? 0.55 : 0.25)
-                renderer.lineWidth = 8
+            if let line = overlay as? SavedTrailLine {
+                // A thin, bright line with a soft glow, like a field outline on satellite imagery.
+                // Fixed colours: MapKit draws lines off the main thread, where a dynamic colour's
+                // provider (main-actor code) must not run.
+                let renderer = MKPolylineRenderer(polyline: line)
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
-                return renderer
-            }
-            if let line = overlay as? SavedTrailLine {
-                // Dashed, so a planned trail never reads as a walk you've recorded.
-                let renderer = MKPolylineRenderer(polyline: line)
-                // A fixed colour: MapKit draws lines off the main thread, where a dynamic colour's
-                // provider (main-actor code) must not run. The bright accent on dark imagery.
-                let style: UIUserInterfaceStyle = darkBackdrop ? .dark : .light
-                renderer.strokeColor = UIColor.appAccent.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-                renderer.lineWidth = 4
-                renderer.lineDashPattern = [7, 6]
-                renderer.lineCap = .round
+                let glow = darkBackdrop ? UIColor(hex: 0xC8F27C) : UIColor(hex: 0x4F8A2A)
+                switch line.layer {
+                case .halo:
+                    renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.12 : 0.1)
+                    renderer.lineWidth = 7
+                case .glow:
+                    renderer.strokeColor = glow.withAlphaComponent(darkBackdrop ? 0.42 : 0.32)
+                    renderer.lineWidth = 3.5
+                case .core:
+                    renderer.strokeColor = darkBackdrop ? UIColor(hex: 0xF1FFD6) : UIColor(hex: 0x3B6E1E)
+                    renderer.lineWidth = 1.5
+                }
                 return renderer
             }
             return MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
@@ -198,7 +200,8 @@ private extension CLLocationCoordinate2D {
     }
 }
 
-/// A downloaded trail's route on the Home map.
-nonisolated final class SavedTrailLine: MKPolyline {}
-/// The dark edge under a downloaded trail's line.
-nonisolated final class SavedTrailCasing: MKPolyline {}
+/// One layer of a downloaded trail on the Home map: a wide halo, a glow, or the thin bright core.
+nonisolated final class SavedTrailLine: MKPolyline {
+    enum Layer: CaseIterable { case halo, glow, core }
+    var layer: Layer = .core
+}
