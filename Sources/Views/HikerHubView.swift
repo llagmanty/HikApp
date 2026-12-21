@@ -50,11 +50,12 @@ struct HikerHubView: View {
                             systemImage: "clock.arrow.circlepath") { path.append(HubDestination.history) }
                     HubCard(title: "Stats", detail: "This week · \(weekDistance)",
                             systemImage: "chart.bar") { path.append(HubDestination.stats) }
-                    HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
-                            systemImage: "gearshape") { path.append(HubDestination.settings) }
-                }
+                    // Precipitation beside Stats (Miguel); Settings full width below.
                     HubCard(title: "Precipitation", detail: precipitationDetail,
                             systemImage: "cloud.rain") { path.append(HubDestination.precipitation) }
+                }
+                    HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
+                            systemImage: "gearshape") { path.append(HubDestination.settings) }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
