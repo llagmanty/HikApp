@@ -16,10 +16,11 @@ struct PrecipitationMapScreen: View {
     @AppStorage(WeatherManager.enabledKey) private var weatherEnabled = true
     @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // The map runs under the bar, which blurs it (Miguel: a map with the blur, not a solid bar).
+            // The map fills the screen, under the bar too.
             PrecipitationMapView(forecast: manager.forecast, center: center, style: mapStyle, animator: animator)
                 .ignoresSafeArea()
             panel
@@ -27,10 +28,10 @@ struct PrecipitationMapScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
         }
-        .navigationTitle("Precipitation")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        // Just the map (Miguel): no bar and no blurred band over it. The back button and title float
+        // on the map, where the system bar would put them.
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) { topBar }
         .task {
             animator.onHour = { value in
                 hour = value
@@ -44,6 +45,33 @@ struct PrecipitationMapScreen: View {
             playing = !reduceMotion
         }
         .onDisappear { animator.pause() }
+    }
+
+    // MARK: - Top
+
+    private var topBar: some View {
+        ZStack {
+            Text("Precipitation")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.6), radius: 4, y: 1)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                }
+                .accessibilityLabel("Back")
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
     }
 
     // MARK: - Panel
