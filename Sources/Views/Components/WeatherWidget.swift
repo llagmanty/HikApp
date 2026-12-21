@@ -11,12 +11,27 @@ struct WeatherWidget: View {
     var windDirection: String?
     var humidity: Double?
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The last request failed; the widget says so and a tap tries again.
     var failed = false
     /// No location yet, so nothing to ask for.
     var waitingForLocation = false
     var onRetry: () -> Void = {}
+    /// The precipitation forecast as a fourth reading (Miguel, Dec 20 2026): an animated cloud, the
+    /// hour the map animation is showing, and rain or snow; a tap opens the precipitation map.
+    var precipitation: PrecipitationReading?
+    var onPrecipitationTap: () -> Void = {}
+
+    /// What the precipitation reading shows.
+    struct PrecipitationReading: Equatable {
+        /// "Now" or a time such as "3 PM".
+        let time: String
+        /// "Rain & snow", or "Dry" when none is expected in the next 12 hours.
+        let label: String
+        /// Rain or snow expected, so the cloud animates.
+        let wet: Bool
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -35,6 +50,10 @@ struct WeatherWidget: View {
                     reading(value: "\(Int((humidity * 100).rounded()))%", label: "Humidity") {
                         Image(systemName: "drop.fill").foregroundStyle(Palette.sky)
                     }
+                }
+                if let precipitation {
+                    divider
+                    precipitationReading(precipitation)
                 }
             } else {
                 // The same three readings with dashes, so the widget keeps its place and size.
@@ -62,7 +81,7 @@ struct WeatherWidget: View {
         .glassSurface(radius: 24)
         .contentShape(Rectangle())
         .onTapGesture { if temperature == nil, failed { onRetry() } }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: precipitation == nil ? .combine : .contain)
         .accessibilityLabel("Weather")
         .accessibilityHint(temperature == nil && failed ? "Double-tap to try again" : "")
     }
@@ -87,8 +106,24 @@ struct WeatherWidget: View {
             .frame(width: 1, height: 26)
     }
 
+    private func precipitationReading(_ reading: PrecipitationReading) -> some View {
+        Button(action: onPrecipitationTap) {
+            self.reading(value: reading.time, label: reading.label) {
+                Image(systemName: reading.wet ? "cloud.rain.fill" : "cloud.sun.fill")
+                    .symbolRenderingMode(.multicolor)
+                    // Rain falling from the cloud while the forecast plays.
+                    .symbolEffect(.variableColor.iterative.dimInactiveLayers, options: .repeating, isActive: reading.wet && !reduceMotion)
+            }
+            .contentTransition(.numericText())
+            .animation(.easeInOut(duration: 0.25), value: reading.time)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(reading.wet ? "Precipitation forecast, showing \(reading.time)" : "No rain or snow expected in the next 12 hours")
+        .accessibilityHint("Opens the precipitation map")
+    }
+
     private func reading<Icon: View>(value: String, label: String, @ViewBuilder icon: () -> Icon) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: precipitation == nil ? 8 : 5) {
             icon()
                 .font(.system(size: 14))
                 .frame(width: 16)
@@ -103,8 +138,8 @@ struct WeatherWidget: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, 7)
-        // Three equal columns, so the readings sit evenly across the full width.
+        .padding(.horizontal, precipitation == nil ? 7 : 3)
+        // Three (or four) equal columns, so the readings sit evenly across the full width.
         .frame(maxWidth: .infinity)
     }
 }

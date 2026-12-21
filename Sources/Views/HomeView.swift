@@ -103,12 +103,18 @@ struct HomeView: View {
                 windDirection: weatherManager.windDirection,
                 humidity: weatherManager.humidity,
                 failed: weatherManager.failed,
-                waitingForLocation: locationManager.currentLocation == nil
-            ) {
-                // Tap to try again when it couldn't load.
-                guard let loc = locationManager.currentLocation else { return }
-                Task { await weatherManager.fetchIfNeeded(for: loc) }
-            }
+                waitingForLocation: locationManager.currentLocation == nil,
+                onRetry: {
+                    // Tap to try again when it couldn't load.
+                    guard let loc = locationManager.currentLocation else { return }
+                    Task { await weatherManager.fetchIfNeeded(for: loc) }
+                },
+                precipitation: precipitationReading,
+                onPrecipitationTap: {
+                    hubStart = .precipitation
+                    showingHub = true
+                }
+            )
                 // Always on Home (Miguel, Dec 20): with readings, or with dashes while they load.
                 // Only the Weather switch in Settings hides it.
                 .opacity(weatherEnabled ? 1 : 0)
@@ -116,19 +122,6 @@ struct HomeView: View {
             .overMap(mapStyle)
             .padding(.horizontal, 16)
             .padding(.top, 4)
-        }
-        .overlay(alignment: .topLeading) {
-            // What the precipitation animation is showing; a tap opens its full map in the hub.
-            if showsPrecipitation, let forecast = precipitation.forecast {
-                PrecipitationChip(forecast: forecast, hour: precipitationHour) {
-                    hubStart = .precipitation
-                    showingHub = true
-                }
-                .overMap(mapStyle)
-                .padding(.leading, 16)
-                .padding(.top, 60)
-                .transition(.opacity)
-            }
         }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
             guard weatherEnabled else {
@@ -332,6 +325,17 @@ struct HomeView: View {
 
     /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
     /// where data goes), a small bar per day, and Start.
+    /// The precipitation reading in the weather widget: the hour the map animation is showing.
+    private var precipitationReading: WeatherWidget.PrecipitationReading? {
+        guard showsPrecipitation, let forecast = precipitation.forecast else { return nil }
+        guard forecast.hasPrecipitation else { return .init(time: "12 h", label: "Dry", wet: false) }
+        let time = precipitationHour > 0 && forecast.dates.indices.contains(precipitationHour)
+            ? forecast.dates[precipitationHour].formatted(.dateTime.hour())
+            : "Now"
+        let snowOnly = forecast.snow.joined().allSatisfy { $0 }
+        return .init(time: time, label: snowOnly ? "Snow" : "Rain", wet: true)
+    }
+
     /// The precipitation animation shows on Home when Weather and "Show on Home map" are on.
     private var showsPrecipitation: Bool { weatherEnabled && precipitationOnHome }
 
@@ -500,65 +504,4 @@ private struct ShownTrailBanner: View {
 private struct PrecipitationRequest: Equatable {
     let hasLocation: Bool
     let enabled: Bool
-}
-
-/// Under the weather: "Rain & snow · 3 PM" while the forecast plays, with a thin bar for the hour.
-private struct PrecipitationChip: View {
-    let forecast: PrecipitationForecast
-    let hour: Int
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: forecast.hasPrecipitation ? "cloud.rain.fill" : "sun.max")
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 13))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(label)
-                        .font(.caption.weight(.medium).monospacedDigit())
-                        .foregroundStyle(Palette.primary)
-                        .contentTransition(.numericText())
-                    if forecast.hasPrecipitation {
-                        GeometryReader { proxy in
-                            Capsule().fill(Palette.secondary.opacity(0.25))
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(Palette.accent)
-                                        .frame(width: proxy.size.width * progress)
-                                }
-                        }
-                        .frame(height: 2)
-                    }
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.secondary)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 36)
-            .fixedSize(horizontal: true, vertical: false)
-            .glassSurface(radius: 18)
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.25), value: hour)
-        .accessibilityLabel(accessibility)
-        .accessibilityHint("Opens the precipitation map")
-    }
-
-    private var progress: CGFloat {
-        CGFloat(hour) / CGFloat(max(1, forecast.dates.count - 1))
-    }
-
-    private var time: String {
-        guard hour > 0, forecast.dates.indices.contains(hour) else { return "Now" }
-        return forecast.dates[hour].formatted(date: .omitted, time: .shortened)
-    }
-
-    private var label: String {
-        forecast.hasPrecipitation ? "Rain & snow · \(time)" : "Dry for 12 hours"
-    }
-
-    private var accessibility: String {
-        forecast.hasPrecipitation ? "Precipitation forecast, showing \(time)" : "No rain or snow expected in the next 12 hours"
-    }
 }
