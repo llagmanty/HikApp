@@ -19,8 +19,9 @@ struct PrecipitationMapScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
+            // The map runs under the bar, which blurs it (Miguel: a map with the blur, not a solid bar).
             PrecipitationMapView(forecast: manager.forecast, center: center, style: mapStyle, animator: animator)
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea()
             panel
                 .overMap(mapStyle)
                 .padding(.horizontal, 16)
@@ -28,6 +29,8 @@ struct PrecipitationMapScreen: View {
         }
         .navigationTitle("Precipitation")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .task {
             animator.onHour = { value in
                 hour = value
@@ -183,7 +186,7 @@ struct PrecipitationMapView: UIViewRepresentable {
         let overlay = PrecipitationOverlay(forecast: forecast)
         animator.overlay = overlay
         map.addOverlay(overlay, level: .aboveRoads)
-        map.setVisibleMapRect(overlay.boundingMapRect, edgePadding: UIEdgeInsets(top: 20, left: 12, bottom: 260, right: 12), animated: false)
+        map.setVisibleMapRect(overlay.boundingMapRect, edgePadding: UIEdgeInsets(top: 110, left: 12, bottom: 260, right: 12), animated: false)
         animator.progress = 0
         if !UIAccessibility.isReduceMotionEnabled { animator.play() }
     }
