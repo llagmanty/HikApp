@@ -152,6 +152,11 @@ struct HomeView: View {
                                  selectedPlace = place
                              }
                          },
+                         onShowPlace: { place in
+                             mapFollowing = false
+                             shownTrail = nil
+                             focusPlace = place
+                         },
                          onShowSaved: { trail in
                              mapFollowing = false
                              focusPlace = nil

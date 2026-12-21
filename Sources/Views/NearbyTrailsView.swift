@@ -13,6 +13,8 @@ struct NearbyTrailsView: View {
     /// closes the whole hub with `close`.
     var embedded = false
     var close: (() -> Void)? = nil
+    /// Inside the hub: "Show on Map" in a trail's card (the hub closes, the map flies there).
+    var onShowPlace: ((MKMapItem) -> Void)? = nil
     let onPick: (MKMapItem) -> Void
     let onShowSaved: (SavedTrail) -> Void
 
@@ -99,6 +101,17 @@ struct NearbyTrailsView: View {
                         .frame(width: 240)
                     }
                 }
+                .navigationDestination(for: MKMapItem.self) { item in
+                    TrailPlaceView(item: item, userLocation: center, embedded: true,
+                                   onShowPlace: { place in
+                                       finish()
+                                       (onShowPlace ?? onPick)(place)
+                                   },
+                                   onShowSaved: { saved in
+                                       finish()
+                                       onShowSaved(saved)
+                                   })
+                }
                 .navigationDestination(for: OpenTrail.self) { trail in
                     OpenTrailDetailView(trail: trail, center: center, store: store) { saved in
                         finish()
@@ -138,13 +151,8 @@ struct NearbyTrailsView: View {
                         .listRowBackground(Color.cardBackground)
                 case .loaded(let items):
                     ForEach(items, id: \.self) { item in
-                        Button {
-                            finish()
-                            onPick(item)
-                        } label: {
-                            TrailRow(item: item, distance: distance(to: item), units: units)
-                        }
-                        .listRowBackground(Color.cardBackground)
+                        placeRow(item)
+                            .listRowBackground(Color.cardBackground)
                     }
                 }
             } header: {
@@ -217,13 +225,8 @@ struct NearbyTrailsView: View {
             List {
                 Section {
                     ForEach(items, id: \.self) { item in
-                        Button {
-                            finish()
-                            onPick(item)
-                        } label: {
-                            TrailRow(item: item, distance: distance(to: item), units: units)
-                        }
-                        .listRowBackground(Color.cardBackground)
+                        placeRow(item)
+                            .listRowBackground(Color.cardBackground)
                     }
                 } footer: {
                     Text("From Apple Maps, within \(Self.radius.formattedDistance(units)) of you. Tap one to see it on the map and the routes you can download there.")
@@ -231,6 +234,24 @@ struct NearbyTrailsView: View {
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+        }
+    }
+
+    /// An Apple Maps trail or park. Inside the hub it opens the trail card on the same stack, so
+    /// the back button returns to this list; on its own it leaves for the map and the card there.
+    @ViewBuilder
+    private func placeRow(_ item: MKMapItem) -> some View {
+        if embedded {
+            NavigationLink(value: item) {
+                TrailRow(item: item, distance: distance(to: item), units: units, showsChevron: false)
+            }
+        } else {
+            Button {
+                finish()
+                onPick(item)
+            } label: {
+                TrailRow(item: item, distance: distance(to: item), units: units)
+            }
         }
     }
 
@@ -272,6 +293,8 @@ private struct TrailRow: View {
     let item: MKMapItem
     let distance: CLLocationDistance?
     let units: UnitSystem
+    /// Off inside a NavigationLink, which draws its own.
+    var showsChevron = true
 
     var body: some View {
         HStack(spacing: 14) {
@@ -290,9 +313,11 @@ private struct TrailRow: View {
                     .foregroundStyle(Palette.secondary)
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.secondary.opacity(0.6))
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.secondary.opacity(0.6))
+            }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)

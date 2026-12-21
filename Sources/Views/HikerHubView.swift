@@ -23,6 +23,8 @@ struct HikerHubView: View {
     let center: CLLocationCoordinate2D?
     /// A trail or park picked in Trails & Parks, and a downloaded trail to show; the hub closes first.
     let onPick: (MKMapItem) -> Void
+    /// "Show on Map" in a trail's card inside the hub: fly the map there.
+    let onShowPlace: (MKMapItem) -> Void
     let onShowSaved: (SavedTrail) -> Void
     let onClose: () -> Void
 
@@ -71,6 +73,21 @@ struct HikerHubView: View {
             withAnimation(.snappy) { detent = count == 0 ? Self.hubHeight : .large }
         }
         #if DEBUG && targetEnvironment(simulator)
+        .onChange(of: TourDriver.shared.hubPlaceQuery) { _, query in
+            guard let query else { return }
+            Task { @MainActor in
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = query
+                if let center {
+                    request.region = MKCoordinateRegion(center: center, latitudinalMeters: 20_000, longitudinalMeters: 20_000)
+                }
+                guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else { return }
+                var next = NavigationPath()
+                next.append(HubDestination.trails)
+                next.append(item)
+                path = next
+            }
+        }
         .onChange(of: TourDriver.shared.hubPush) { _, destination in
             var next = NavigationPath()
             if let destination { next.append(destination) }
@@ -83,7 +100,8 @@ struct HikerHubView: View {
     private func screen(for destination: HubDestination) -> some View {
         switch destination {
         case .trails:
-            NearbyTrailsView(center: center, embedded: true, close: onClose, onPick: onPick, onShowSaved: onShowSaved)
+            NearbyTrailsView(center: center, embedded: true, close: onClose, onShowPlace: onShowPlace,
+                             onPick: onPick, onShowSaved: onShowSaved)
         case .history:
             HistoryView(embedded: true)
         case .stats:

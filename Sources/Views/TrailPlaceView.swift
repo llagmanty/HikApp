@@ -13,6 +13,11 @@ struct TrailPlaceView: View {
     let item: MKMapItem
     /// Where you are, for "From you" in a trail's details.
     let userLocation: CLLocationCoordinate2D?
+    /// Pushed inside the Hiker Hub (from Trails & Parks): no stack or Done of its own; the system
+    /// back button returns to the list.
+    var embedded = false
+    /// Inside the hub: closes it and flies the Home map to this place.
+    var onShowPlace: ((MKMapItem) -> Void)? = nil
     let onShowSaved: (SavedTrail) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +36,20 @@ struct TrailPlaceView: View {
     private var place: CLLocationCoordinate2D { item.location.coordinate }
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            page
+                .task { await loadRoutes() }
+        } else {
+            NavigationStack { page }
+                .tint(Palette.accent)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .task { await loadRoutes() }
+        }
+    }
+
+    /// The screen itself: in its own navigation stack as a sheet, or pushed inside the Hiker Hub.
+    @ViewBuilder private var page: some View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
@@ -81,6 +99,13 @@ struct TrailPlaceView: View {
                 .listRowBackground(Color.cardBackground)
 
                 Section {
+                    if let onShowPlace {
+                        Button {
+                            onShowPlace(item)
+                        } label: {
+                            Label("Show on Map", systemImage: "scope")
+                        }
+                    }
                     Button {
                         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
                     } label: {
@@ -99,8 +124,10 @@ struct TrailPlaceView: View {
             .topoBackground(opacity: 0.25)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                if !embedded {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .navigationDestination(for: OpenTrail.self) { trail in
@@ -110,11 +137,6 @@ struct TrailPlaceView: View {
                 }
             }
         }
-        .tint(Palette.accent)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .task { await loadRoutes() }
-    }
 
     private var subtitle: String {
         let kind = switch item.pointOfInterestCategory {
