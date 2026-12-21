@@ -158,7 +158,7 @@ nonisolated struct RouteShape: Sendable {
         let width = max((maxLon - minLon) * lonScale, 1e-9), height = max(maxLat - minLat, 1e-9)
         let scale = 1 / max(width, height)
         let offsetX = (1 - width * scale) / 2, offsetY = (1 - height * scale) / 2
-        let step = max(1, points.count / Self.maximumPoints)
+        let step = max(1, Int((Double(points.count) / Double(Self.maximumPoints)).rounded(.up)))
         var result: [[CGPoint]] = []
         var lastSegment: Int?
         for (index, point) in points.enumerated() {
