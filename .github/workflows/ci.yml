@@ -12,10 +12,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Some runners start before their iOS simulators are ready; wait for an iPhone simulator
+      # (up to about 3 minutes) and use the first one found, rather than failing on a fixed name.
+      - name: Pick a simulator
+        id: sim
+        run: |
+          for attempt in $(seq 1 18); do
+            id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [(runtime, d) for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          ios.sort(key=lambda x: (x[0], x[1]["name"] == "iPhone 17"), reverse=True)
+          print(ios[0][1]["udid"] if ios else "")
+          ')
+            if [ -n "$id" ]; then echo "id=$id" >> "$GITHUB_OUTPUT"; echo "Using simulator $id"; exit 0; fi
+            echo "No iPhone simulator yet, waiting…"; sleep 10
+          done
+          xcrun simctl list devices; exit 1
+
       - name: Build and test
         run: |
           xcodebuild test \
             -project HikApp.xcodeproj \
             -scheme HikApp \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination "id=${{ steps.sim.outputs.id }}" \
             CODE_SIGNING_ALLOWED=NO
