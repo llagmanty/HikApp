@@ -5,7 +5,7 @@ import SwiftUI
 /// Where the hiker button on Home leads (Miguel, Dec 20 2026): every part of the app other than
 /// recording, in one place, so the map keeps a single button instead of a rail of four.
 enum HubDestination: Hashable {
-    case trails, history, stats, settings
+    case trails, history, stats, settings, precipitation
 }
 
 /// The Hiker Hub: a sheet over the map with one large card per part of the app. Each card says
@@ -27,11 +27,14 @@ struct HikerHubView: View {
     let onShowPlace: (MKMapItem) -> Void
     let onShowSaved: (SavedTrail) -> Void
     let onClose: () -> Void
+    /// Opens straight onto this screen (the precipitation label on Home opens the map).
+    var initialDestination: HubDestination? = nil
 
     @State private var path = NavigationPath()
+    @State private var precipitation = PrecipitationManager.shared
     @State private var detent: PresentationDetent = HikerHubView.hubHeight
 
-    static let hubHeight = PresentationDetent.height(440)
+    static let hubHeight = PresentationDetent.height(590)
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -48,6 +51,9 @@ struct HikerHubView: View {
                     HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
                             systemImage: "gearshape") { path.append(HubDestination.settings) }
                 }
+                HubCard(title: "Precipitation", detail: precipitationDetail,
+                        systemImage: "cloud.rain") { path.append(HubDestination.precipitation) }
+                    .padding(.top, 12)
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
             }
@@ -69,6 +75,9 @@ struct HikerHubView: View {
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         // Full height for a pushed screen; back on the hub, its short height again.
+        .onAppear {
+            if let initialDestination, path.isEmpty { path.append(initialDestination) }
+        }
         .onChange(of: path.count) { _, count in
             withAnimation(.snappy) { detent = count == 0 ? Self.hubHeight : .large }
         }
@@ -112,7 +121,19 @@ struct HikerHubView: View {
             StatsView(embedded: true)
         case .settings:
             SettingsView(embedded: true)
+        case .precipitation:
+            PrecipitationMapScreen(center: center)
         }
+    }
+
+    /// What the precipitation map shows now, in a few words.
+    private var precipitationDetail: String {
+        guard WeatherManager.isEnabled else { return "Weather is off" }
+        guard let forecast = precipitation.forecast else { return "Rain and snow, next 12 hours" }
+        guard forecast.hasPrecipitation else { return "Dry for the next 12 hours" }
+        guard let first = forecast.firstHereIndex else { return "Rain or snow nearby" }
+        if first == 0 { return "Rain or snow now" }
+        return "Rain or snow from \(forecast.dates[first].formatted(date: .omitted, time: .shortened))"
     }
 
     private var trailsDetail: String {

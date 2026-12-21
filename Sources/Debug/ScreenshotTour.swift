@@ -42,6 +42,8 @@ final class TourDriver {
     var hubPush: HubDestination?
     /// Pushes Trails & Parks, then the trail card for the first Apple Maps result for this search.
     var hubPlaceQuery: String?
+    /// Shows the sample precipitation forecast (the simulator can't reach WeatherKit).
+    var samplePrecipitation = false
     /// Types this into the Trails & Parks search field.
     var nearbyQuery: String?
     /// Opens the trail card for the first Apple Maps result for this search.
@@ -230,6 +232,7 @@ enum ScreenshotTour {
         Step(name: "03c-search", wait: 3) { _, _ in
             TourDriver.shared.hubPlaceQuery = nil
             TourDriver.shared.nearbyQuery = nil
+            TourDriver.shared.samplePrecipitation = false
             Task {
                 try? await Task.sleep(for: .seconds(1.2))
                 TourDriver.shared.nearbyQuery = "side"
@@ -249,6 +252,20 @@ enum ScreenshotTour {
                 TourDriver.shared.showSettings = true
             }
         },
+    ]
+
+    /// The precipitation animation on Home, the hub card, and the full map.
+    static let precipitationSteps: [Step] = [
+        Step(name: "01-home", wait: 5) { _, _ in
+            TourDriver.shared.sampleWeather = true
+            TourDriver.shared.tourCenter = CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637)
+            TourDriver.shared.samplePrecipitation = true
+        },
+        Step(name: "02-home-later", wait: 2.5) { _, _ in },
+        Step(name: "03-hub", wait: 2) { _, _ in TourDriver.shared.showHub = true },
+        Step(name: "04-map", wait: 4) { _, _ in TourDriver.shared.hubPush = .precipitation },
+        Step(name: "05-map-later", wait: 3) { _, _ in },
+        Step(name: "06-settings", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .settings },
     ]
 
     /// The trail card for an Apple Maps trail, with the routes that can be downloaded there.
@@ -328,6 +345,7 @@ enum ScreenshotTour {
             : folderName.hasPrefix("trails") ? trailSteps
             : folderName.hasPrefix("hub") ? hubSteps
             : folderName.hasPrefix("place") ? placeSteps
+            : folderName.hasPrefix("precip") ? precipitationSteps
             : folderName.hasPrefix("settings") ? settingsSteps
             : steps
         if !folderName.hasPrefix("welcome"), !folderName.hasPrefix("cities") {

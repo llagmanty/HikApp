@@ -17,6 +17,12 @@ struct HomeView: View {
     @State private var showingStats = false
     /// The Hiker Hub: every screen but recording, pushed inside it with a back button.
     @State private var showingHub = false
+    /// Opens the hub straight onto a screen (the precipitation label opens its map).
+    @State private var hubStart: HubDestination?
+    /// Rain and snow for the next 12 hours, animated on the map (Settings › Precipitation map).
+    @State private var precipitation = PrecipitationManager.shared
+    @AppStorage(PrecipitationManager.homeKey) private var precipitationOnHome = true
+    @State private var precipitationHour = 0
     /// The map follows you until you move it; Re-centre brings it back.
     @State private var mapFollowing = true
     /// Trails and parks from Apple Maps: the Nearby list, the place the map flies to, and the place
@@ -37,7 +43,9 @@ struct HomeView: View {
             // Terrain fills the screen; soft fades at the top and bottom keep the controls readable.
             HomeMapBackground(coordinate: locationManager.currentLocation?.coordinate, style: mapStyle,
                               isFollowing: $mapFollowing, focus: focusPlace,
-                              savedTrails: trailStore.trails, focusTrail: shownTrail) { place in
+                              savedTrails: trailStore.trails, focusTrail: shownTrail,
+                              precipitation: showsPrecipitation ? precipitation.forecast : nil,
+                              onPrecipitationHour: { precipitationHour = $0 }) { place in
                 selectedPlace = place
             }
                 .ignoresSafeArea()
@@ -81,7 +89,10 @@ struct HomeView: View {
             // The top bar: the Hiker Hub button and the weather, the same height (48 pt), centred on
             // one line and spanning the same 16 pt margins as the panel below.
             HStack(spacing: 8) {
-                RailButton(title: "Hiker Hub", systemImage: "figure.hiking", size: 48) { showingHub = true }
+                RailButton(title: "Hiker Hub", systemImage: "figure.hiking", size: 48) {
+                    hubStart = nil
+                    showingHub = true
+                }
                     .accessibilityHint("Trails and parks, history, stats and settings")
                 WeatherWidget(
                 temperature: weatherManager.temperature,
@@ -106,6 +117,19 @@ struct HomeView: View {
             .padding(.horizontal, 16)
             .padding(.top, 4)
         }
+        .overlay(alignment: .topLeading) {
+            // What the precipitation animation is showing; a tap opens its full map in the hub.
+            if showsPrecipitation, let forecast = precipitation.forecast {
+                PrecipitationChip(forecast: forecast, hour: precipitationHour) {
+                    hubStart = .precipitation
+                    showingHub = true
+                }
+                .overMap(mapStyle)
+                .padding(.leading, 16)
+                .padding(.top, 60)
+                .transition(.opacity)
+            }
+        }
         .task(id: WeatherRequest(location: locationManager.currentLocation, enabled: weatherEnabled)) {
             guard weatherEnabled else {
                 weatherManager.clear()
@@ -115,14 +139,25 @@ struct HomeView: View {
             await weatherManager.fetchIfNeeded(for: loc)
         }
         // Keeps the readings fresh while Home is open (every 15 minutes), and retries a failed
-        // request after a minute.
+        // request after a minute. The precipitation forecast refreshes every 30 minutes.
         .task(id: weatherEnabled) {
             guard weatherEnabled else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 guard let loc = locationManager.currentLocation else { continue }
                 await weatherManager.fetchIfNeeded(for: loc)
+                if precipitationOnHome { await precipitation.loadIfNeeded(center: loc.coordinate) }
             }
+        }
+        // The first precipitation forecast as soon as the location is known.
+        .task(id: PrecipitationRequest(hasLocation: locationManager.currentLocation != nil,
+                                       enabled: weatherEnabled && precipitationOnHome)) {
+            guard weatherEnabled else {
+                precipitation.clear()
+                return
+            }
+            guard precipitationOnHome, let loc = locationManager.currentLocation else { return }
+            await precipitation.loadIfNeeded(center: loc.coordinate)
         }
         .fullScreenCover(isPresented: $showingActiveHike) {
             ActiveHikeView()
@@ -162,7 +197,8 @@ struct HomeView: View {
                              focusPlace = nil
                              shownTrail = trail
                          },
-                         onClose: { showingHub = false })
+                         onClose: { showingHub = false },
+                         initialDestination: hubStart)
                 .modelContext(context)
                 .environment(recorder)
                 .environmentObject(healthKitManager)
@@ -250,6 +286,9 @@ struct HomeView: View {
                 selectedPlace = try? await MKLocalSearch(request: request).start().mapItems.first
             }
         }
+        .onChange(of: TourDriver.shared.samplePrecipitation) { _, on in
+            if on { precipitation.useSample(center: nearbyCenter ?? CLLocationCoordinate2D(latitude: 43.6465, longitude: -79.4637)) }
+        }
         .onChange(of: TourDriver.shared.showHub) { _, show in
             showingHub = show
         }
@@ -293,6 +332,9 @@ struct HomeView: View {
 
     /// One panel at the bottom, like Tesar's timeline: the week (or, before the first save,
     /// where data goes), a small bar per day, and Start.
+    /// The precipitation animation shows on Home when Weather and "Show on Home map" are on.
+    private var showsPrecipitation: Bool { weatherEnabled && precipitationOnHome }
+
     /// Where Trails nearby looks: you (or, in the screenshot tour, a set place).
     private var nearbyCenter: CLLocationCoordinate2D? {
         #if DEBUG && targetEnvironment(simulator)
@@ -450,5 +492,73 @@ private struct ShownTrailBanner: View {
         if let length = trail.length, length > 0 { parts.append(length.formattedDistance(units)) }
         parts.append("Downloaded · \(trail.source.name)")
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Starts the first precipitation lookup once the location is known, and again when the
+/// settings change.
+private struct PrecipitationRequest: Equatable {
+    let hasLocation: Bool
+    let enabled: Bool
+}
+
+/// Under the weather: "Rain & snow · 3 PM" while the forecast plays, with a thin bar for the hour.
+private struct PrecipitationChip: View {
+    let forecast: PrecipitationForecast
+    let hour: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: forecast.hasPrecipitation ? "cloud.rain.fill" : "sun.max")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(label)
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(Palette.primary)
+                        .contentTransition(.numericText())
+                    if forecast.hasPrecipitation {
+                        GeometryReader { proxy in
+                            Capsule().fill(Palette.secondary.opacity(0.25))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(Palette.accent)
+                                        .frame(width: proxy.size.width * progress)
+                                }
+                        }
+                        .frame(height: 2)
+                    }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Palette.secondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .fixedSize(horizontal: true, vertical: false)
+            .glassSurface(radius: 18)
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.25), value: hour)
+        .accessibilityLabel(accessibility)
+        .accessibilityHint("Opens the precipitation map")
+    }
+
+    private var progress: CGFloat {
+        CGFloat(hour) / CGFloat(max(1, forecast.dates.count - 1))
+    }
+
+    private var time: String {
+        guard hour > 0, forecast.dates.indices.contains(hour) else { return "Now" }
+        return forecast.dates[hour].formatted(date: .omitted, time: .shortened)
+    }
+
+    private var label: String {
+        forecast.hasPrecipitation ? "Rain & snow · \(time)" : "Dry for 12 hours"
+    }
+
+    private var accessibility: String {
+        forecast.hasPrecipitation ? "Precipitation forecast, showing \(time)" : "No rain or snow expected in the next 12 hours"
     }
 }

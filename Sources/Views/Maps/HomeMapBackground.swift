@@ -19,6 +19,10 @@ struct HomeMapBackground: UIViewRepresentable {
     var savedTrails: [SavedTrail] = []
     /// A downloaded trail to fly to and fit on screen.
     var focusTrail: SavedTrail?
+    /// Rain and snow for the next 12 hours, animated over the map (nil: none).
+    var precipitation: PrecipitationForecast?
+    /// The hour the animation is showing, for the label on Home.
+    var onPrecipitationHour: (Int) -> Void = { _ in }
     var onSelect: (MKMapItem?) -> Void = { _ in }
 
     /// The Apple Maps places shown on Home: what someone choosing a hike looks for.
@@ -64,6 +68,24 @@ struct HomeMapBackground: UIViewRepresentable {
             MapLook.apply(to: map, dark: dark, style: style, pointsOfInterest: Self.trailPlaces)
             MapLook.draw(points: [], on: map, dark: dark, style: style, units: .automatic, finished: false)
             coordinator.drawnTrails = nil  // drawing the look clears every overlay
+            coordinator.precipitation = nil
+        }
+        coordinator.animator.onHour = onPrecipitationHour
+        if coordinator.precipitation?.loadedAt != precipitation?.loadedAt {
+            if let old = coordinator.precipitation { map.removeOverlay(old) }
+            coordinator.animator.pause()
+            coordinator.precipitation = nil
+            if let precipitation, precipitation.hasPrecipitation {
+                let overlay = PrecipitationOverlay(forecast: precipitation, opacity: 0.6)
+                coordinator.precipitation = overlay
+                coordinator.animator.overlay = overlay
+                map.addOverlay(overlay, level: .aboveRoads)
+                coordinator.drawnTrails = nil  // trails go back on top of it
+                coordinator.animator.progress = 0
+                if !UIAccessibility.isReduceMotionEnabled { coordinator.animator.play() }
+            } else {
+                coordinator.animator.overlay = nil
+            }
         }
         let trailIDs = savedTrails.map(\.id)
         if coordinator.drawnTrails != trailIDs {
@@ -116,6 +138,8 @@ struct HomeMapBackground: UIViewRepresentable {
         var focused: MKMapItem?
         var focusedTrail: String?
         var drawnTrails: [String]?
+        var precipitation: PrecipitationOverlay?
+        let animator = PrecipitationAnimator()
 
         init(parent: HomeMapBackground) {
             self.parent = parent
@@ -125,6 +149,11 @@ struct HomeMapBackground: UIViewRepresentable {
             let darkBackdrop = (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false)
             if let line = overlay as? SavedTrailLine {
                 return line.renderer(darkBackdrop: darkBackdrop)
+            }
+            if overlay is PrecipitationOverlay {
+                let renderer = PrecipitationRenderer(overlay: overlay)
+                animator.renderer = renderer
+                return renderer
             }
             return MapLook.renderer(for: overlay, dark: (appliedStyle ?? .satellite).darkBackdrop(dark: appliedDark ?? false))
         }

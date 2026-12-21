@@ -27,6 +27,9 @@
 		AA0000000000000000000025 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Formatters.swift */; };
 		AA0000000000000000000026 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000016 /* HomeView.swift */; };
 		FF0800000000000000000002 /* NearbyTrailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0800000000000000000001 /* NearbyTrailsView.swift */; };
+		FF0F00000000000000000002 /* PrecipitationMapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0F00000000000000000001 /* PrecipitationMapScreen.swift */; };
+		FF0E00000000000000000002 /* PrecipitationOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0E00000000000000000001 /* PrecipitationOverlay.swift */; };
+		FF0D00000000000000000002 /* PrecipitationForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0D00000000000000000001 /* PrecipitationForecast.swift */; };
 		FF0C00000000000000000002 /* TrailPreviewMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0C00000000000000000001 /* TrailPreviewMap.swift */; };
 		FF0B00000000000000000002 /* TrailPlaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0B00000000000000000001 /* TrailPlaceView.swift */; };
 		FF0A00000000000000000002 /* HikerHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A00000000000000000001 /* HikerHubView.swift */; };
@@ -125,6 +128,9 @@
 		AA0000000000000000000015 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		AA0000000000000000000016 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		FF0800000000000000000001 /* NearbyTrailsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyTrailsView.swift; sourceTree = "<group>"; };
+		FF0F00000000000000000001 /* PrecipitationMapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrecipitationMapScreen.swift; sourceTree = "<group>"; };
+		FF0E00000000000000000001 /* PrecipitationOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrecipitationOverlay.swift; sourceTree = "<group>"; };
+		FF0D00000000000000000001 /* PrecipitationForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrecipitationForecast.swift; sourceTree = "<group>"; };
 		FF0C00000000000000000001 /* TrailPreviewMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailPreviewMap.swift; sourceTree = "<group>"; };
 		FF0B00000000000000000001 /* TrailPlaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailPlaceView.swift; sourceTree = "<group>"; };
 		FF0A00000000000000000001 /* HikerHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HikerHubView.swift; sourceTree = "<group>"; };
@@ -275,6 +281,7 @@
 				AA0000000000000000000014 /* LocationManager.swift */,
 				AA0000000000000000000042 /* HealthKitManager.swift */,
 				AA0000000000000000000045 /* WeatherManager.swift */,
+				FF0D00000000000000000001 /* PrecipitationForecast.swift */,
 			);
 			path = Managers;
 			sourceTree = "<group>";
@@ -294,6 +301,7 @@
 				KK0100000000000000000001 /* Landmark.swift */,
 				AA0000000000000000000016 /* HomeView.swift */,
 				FF0800000000000000000001 /* NearbyTrailsView.swift */,
+				FF0F00000000000000000001 /* PrecipitationMapScreen.swift */,
 				FF0B00000000000000000001 /* TrailPlaceView.swift */,
 				FF0A00000000000000000001 /* HikerHubView.swift */,
 				AA0000000000000000000017 /* ActiveHikeView.swift */,
@@ -311,6 +319,7 @@
 				AA0000000000000000000019 /* MapViewRepresentable.swift */,
 				AA000000000000000000001A /* RouteMapView.swift */,
 				AA000000000000000000001F /* HomeMapBackground.swift */,
+				FF0E00000000000000000001 /* PrecipitationOverlay.swift */,
 				FF0C00000000000000000001 /* TrailPreviewMap.swift */,
 			);
 			path = Maps;
@@ -557,6 +566,9 @@
 				AA0000000000000000000025 /* Formatters.swift in Sources */,
 				AA0000000000000000000026 /* HomeView.swift in Sources */,
 				FF0800000000000000000002 /* NearbyTrailsView.swift in Sources */,
+				FF0F00000000000000000002 /* PrecipitationMapScreen.swift in Sources */,
+				FF0E00000000000000000002 /* PrecipitationOverlay.swift in Sources */,
+				FF0D00000000000000000002 /* PrecipitationForecast.swift in Sources */,
 				FF0C00000000000000000002 /* TrailPreviewMap.swift in Sources */,
 				FF0B00000000000000000002 /* TrailPlaceView.swift in Sources */,
 				FF0A00000000000000000002 /* HikerHubView.swift in Sources */,

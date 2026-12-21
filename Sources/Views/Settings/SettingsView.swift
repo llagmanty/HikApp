@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage(MapStyleSetting.storageKey) private var mapStyle: MapStyleSetting = .satellite
     @AppStorage(HealthKitManager.enabledKey) private var healthEnabled = true
     @AppStorage(WeatherManager.enabledKey) private var weatherEnabled = true
+    @AppStorage(PrecipitationManager.homeKey) private var precipitationOnHome = true
     @State private var showDeleteAllConfirm = false
     @State private var deletedCount = 0
     /// Pushed inside the Hiker Hub: no navigation stack of its own and no Done.
@@ -43,6 +44,7 @@ struct SettingsView: View {
                         mapSection
                         healthSection
                         weatherSection
+                        precipitationSection
                         privacySection
                         dataSection
                         aboutSection
@@ -143,6 +145,24 @@ struct SettingsView: View {
             Text("Health")
         } footer: {
             Text(healthFooter)
+        }
+    }
+
+    private var precipitationSection: some View {
+        Section {
+            Toggle(isOn: $precipitationOnHome) {
+                Label("Show on Home Map", systemImage: "cloud.rain")
+            }
+            .disabled(!weatherEnabled)
+        } header: {
+            Text("Precipitation Map")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(weatherEnabled
+                     ? "An animated forecast of rain and snow for the next 12 hours around you, from Apple Weather. To draw it, HikApp asks Apple Weather for the forecast at 25 points within about 15 km of you, at most every 30 minutes. The full map is in the Hiker Hub."
+                     : "Needs Weather to be on.")
+                AppleWeatherAttribution()
+            }
         }
     }
 
