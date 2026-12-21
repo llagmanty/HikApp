@@ -12,7 +12,7 @@ enum HubDestination: Hashable {
 /// what's there right now. Choosing one pushes that screen inside the hub, with the standard back
 /// button ("‹ Hiker Hub") to return, as in Settings and other system apps (Miguel, Dec 20 2026: a
 /// back button on every menu). The sheet grows to full height for a pushed screen and returns to
-/// its short height on the hub. Done, or a swipe down, closes the hub from anywhere.
+/// its short height on the hub. A swipe down closes the hub from anywhere (Miguel removed Done).
 struct HikerHubView: View {
     let sessionCount: Int
     let weekDistance: String
@@ -41,7 +41,9 @@ struct HikerHubView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
+                // One column of content with the same 16 pt side margins as Home's panels.
+                VStack(spacing: 12) {
+                    LazyVGrid(columns: columns, spacing: 12) {
                     HubCard(title: "Trails & Parks", detail: trailsDetail,
                             systemImage: "signpost.right.and.left") { path.append(HubDestination.trails) }
                     HubCard(title: "History", detail: historyDetail,
@@ -51,21 +53,16 @@ struct HikerHubView: View {
                     HubCard(title: "Settings", detail: "\(units.title) · \(mapStyle.title) map",
                             systemImage: "gearshape") { path.append(HubDestination.settings) }
                 }
-                HubCard(title: "Precipitation", detail: precipitationDetail,
-                        systemImage: "cloud.rain") { path.append(HubDestination.precipitation) }
-                    .padding(.top, 12)
-                .padding(.horizontal, 20)
+                    HubCard(title: "Precipitation", detail: precipitationDetail,
+                            systemImage: "cloud.rain") { path.append(HubDestination.precipitation) }
+                }
+                .padding(.horizontal, 16)
                 .padding(.top, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
             .topoBackground(opacity: 0.25)
             .navigationTitle("Hiker Hub")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onClose)
-                }
-            }
             .navigationDestination(for: HubDestination.self) { destination in
                 screen(for: destination)
             }
