@@ -19,6 +19,8 @@ struct WelcomeView: View {
     @State private var start = Date()
     @State private var appeared = false
     @State private var camera: MapCameraPosition = .automatic
+    /// Starts the orbit once the first camera is in place.
+    @State private var orbiting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The tour pins the trail part-way and keeps the screen open.
@@ -72,15 +74,9 @@ struct WelcomeView: View {
         }
         .task {
             guard !reduceMotion else { return }
-            // A slow turn around the landmark, 1° a second, in one-second steps: one long animation
-            // moves the map's centre in a straight line between the two ends, which drifts the
-            // landmark off the middle of the screen; short steps keep it centred all the way round.
-            for step in 1...Int(duration) {
-                withAnimation(.linear(duration: 1)) {
-                    camera = .camera(orbit(heading: -15 + Double(step)))
-                }
-                guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-            }
+            // Let the first camera settle, then start the orbit.
+            guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            orbiting = true
         }
         .task {
             guard pinnedProgress == nil else { return }
@@ -94,6 +90,11 @@ struct WelcomeView: View {
 
     /// The camera looks at a point a little in front of the landmark, so the landmark stands in the
     /// open upper half of the screen, above the title.
+    /// Headings for the orbit's keyframes: every half degree after the start, to the end.
+    private var orbitSteps: [Double] {
+        (1...Int(duration * 2)).map { -15 + Double($0) / 2 }
+    }
+
     private func orbit(heading: Double) -> MapCamera {
         let back = landmark.distance * 0.05
         let bearing = (heading + 180) * .pi / 180
@@ -106,6 +107,27 @@ struct WelcomeView: View {
     private var landmarkMap: some View {
         Map(position: $camera, interactionModes: [])
             .mapStyle(.imagery(elevation: .realistic))
+            // A slow, even turn around the landmark, 1° a second, interpolated every frame (Miguel,
+            // Dec 20: the one-second steps it replaces paused and jumped at each step). The heading
+            // turns at a constant speed; the centre follows the small circle that keeps the landmark
+            // in the middle, as keyframes every half degree (a straight line between the ends would
+            // drift it off centre).
+            .mapCameraKeyframeAnimator(trigger: orbiting) { _ in
+                KeyframeTrack(\MapCamera.heading) {
+                    LinearKeyframe(-15 + duration, duration: duration)
+                }
+                KeyframeTrack(\MapCamera.centerCoordinate) {
+                    for step in orbitSteps {
+                        LinearKeyframe(orbit(heading: step).centerCoordinate, duration: 0.5)
+                    }
+                }
+                KeyframeTrack(\MapCamera.distance) {
+                    LinearKeyframe(landmark.distance, duration: duration)
+                }
+                KeyframeTrack(\MapCamera.pitch) {
+                    LinearKeyframe(62, duration: duration)
+                }
+            }
             .mapControls { MapCompass().mapControlVisibility(.hidden) }
             .ignoresSafeArea()
             .allowsHitTesting(false)
