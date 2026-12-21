@@ -25,6 +25,9 @@ struct NearbyTrailsView: View {
     @State private var openTrails: OpenState = .loading
     @State private var store = SavedTrailStore.shared
     @State private var path: [OpenTrail] = []
+    /// The search field (Miguel, Dec 20 2026): narrows what's listed by name, association or
+    /// manager. It searches what's already here, so it adds no lookups of its own.
+    @State private var query = ""
 
     enum LoadState {
         case loading
@@ -75,6 +78,7 @@ struct NearbyTrailsView: View {
                 filter = picked
             }
         }
+        .onChange(of: TourDriver.shared.nearbyQuery) { _, text in query = text ?? "" }
         .onChange(of: TourDriver.shared.openFirstOpenTrail) { _, open in
             if open, case .loaded(let trails, _) = openTrails, let first = trails.first { path = [first] }
         }
@@ -86,6 +90,10 @@ struct NearbyTrailsView: View {
             content
                 .topoBackground(opacity: 0.25)
                 .navigationTitle("Trails & Parks")
+                // The standard search field, always showing under the bar (Apple's pattern for a
+                // list you scan or narrow down).
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: "Search trails and parks")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     if !embedded {
@@ -123,7 +131,7 @@ struct NearbyTrailsView: View {
     @ViewBuilder
     private var content: some View {
         if filter == .saved {
-            SavedTrailsList(store: store, units: units) { trail in
+            SavedTrailsList(store: store, units: units, query: trimmedQuery) { trail in
                 finish()
                 onShowSaved(trail)
             }
@@ -138,7 +146,7 @@ struct NearbyTrailsView: View {
     private var trailsList: some View {
         List {
             Section {
-                switch state {
+                switch shownState {
                 case .loading:
                     HStack { ProgressView(); Text("Looking around you…").foregroundStyle(Palette.secondary) }
                         .listRowBackground(Color.cardBackground)
@@ -146,7 +154,7 @@ struct NearbyTrailsView: View {
                     Text(message).font(.footnote).foregroundStyle(Palette.secondary)
                         .listRowBackground(Color.cardBackground)
                 case .loaded(let items) where items.isEmpty:
-                    Text("No Apple Maps trails within \(Self.radius.formattedDistance(units)).")
+                    Text(searching ? "No Apple Maps trails match “\(trimmedQuery)”." : "No Apple Maps trails within \(Self.radius.formattedDistance(units)).")
                         .font(.footnote).foregroundStyle(Palette.secondary)
                         .listRowBackground(Color.cardBackground)
                 case .loaded(let items):
@@ -160,12 +168,12 @@ struct NearbyTrailsView: View {
             }
 
             Section {
-                switch openTrails {
+                switch shownOpenTrails {
                 case .loading:
                     HStack { ProgressView(); Text("Checking open trail data…").foregroundStyle(Palette.secondary) }
                         .listRowBackground(Color.cardBackground)
                 case .loaded(let trails, _) where trails.isEmpty:
-                    Text("No Ontario Trail Network or Parks Canada trails within \(Self.radius.formattedDistance(units)).")
+                    Text(searching ? "No open data trails match “\(trimmedQuery)”." : "No Ontario Trail Network or Parks Canada trails within \(Self.radius.formattedDistance(units)).")
                         .font(.footnote).foregroundStyle(Palette.secondary)
                         .listRowBackground(Color.cardBackground)
                 case .loaded(let trails, _):
@@ -207,12 +215,14 @@ struct NearbyTrailsView: View {
 
     @ViewBuilder
     private var appleContent: some View {
-        switch state {
+        switch shownState {
         case .loading:
             ProgressView("Looking around you…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             ContentUnavailableView("Nothing to show", systemImage: "figure.hiking", description: Text(message))
+        case .loaded(let items) where items.isEmpty && searching:
+            ContentUnavailableView.search(text: trimmedQuery)
         case .loaded(let items) where items.isEmpty:
             ContentUnavailableView(
                 filter == .trails ? "No trails found nearby" : "No parks found nearby",
@@ -253,6 +263,26 @@ struct NearbyTrailsView: View {
                 TrailRow(item: item, distance: distance(to: item), units: units)
             }
         }
+    }
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
+    private var searching: Bool { !trimmedQuery.isEmpty }
+
+    private func matches(_ texts: String?...) -> Bool {
+        guard searching else { return true }
+        return texts.contains { $0?.localizedStandardContains(trimmedQuery) ?? false }
+    }
+
+    /// Apple Maps results narrowed by the search.
+    private var shownState: LoadState {
+        guard case .loaded(let items) = state else { return state }
+        return .loaded(items.filter { matches($0.name) })
+    }
+
+    /// Open data trails narrowed by the search (name, association or manager).
+    private var shownOpenTrails: OpenState {
+        guard case .loaded(let trails, let failed) = openTrails else { return openTrails }
+        return .loaded(trails.filter { matches($0.name, $0.manager) }, failed: failed)
     }
 
     /// Leaves for the map: closes this sheet, or the whole Hiker Hub when pushed inside it.
@@ -551,10 +581,18 @@ struct OpenTrailDetailView: View {
 private struct SavedTrailsList: View {
     let store: SavedTrailStore
     let units: UnitSystem
+    var query = ""
     let onShow: (SavedTrail) -> Void
 
+    private var trails: [SavedTrail] {
+        query.isEmpty ? store.trails
+            : store.trails.filter { $0.name.localizedStandardContains(query) || ($0.manager?.localizedStandardContains(query) ?? false) }
+    }
+
     var body: some View {
-        if store.trails.isEmpty {
+        if !query.isEmpty, trails.isEmpty, !store.trails.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else if store.trails.isEmpty {
             ContentUnavailableView(
                 "No downloaded trails",
                 systemImage: "arrow.down.circle",
@@ -563,7 +601,7 @@ private struct SavedTrailsList: View {
         } else {
             List {
                 Section {
-                    ForEach(store.trails) { trail in
+                    ForEach(trails) { trail in
                         Button {
                             onShow(trail)
                         } label: {
@@ -585,7 +623,7 @@ private struct SavedTrailsList: View {
                         .listRowBackground(Color.cardBackground)
                     }
                     .onDelete { offsets in
-                        for index in offsets { store.delete(store.trails[index]) }
+                        for index in offsets { store.delete(trails[index]) }
                     }
                 } footer: {
                     Text("Kept on this iPhone. Tap one to see it on the map; swipe to remove it.")

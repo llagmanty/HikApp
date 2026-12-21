@@ -74,7 +74,11 @@ struct HikerHubView: View {
         }
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: TourDriver.shared.hubPlaceQuery) { _, query in
-            guard let query else { return }
+            guard let query else {
+                // Back from the card to Trails & Parks.
+                if path.count > 1 { path.removeLast() }
+                return
+            }
             Task { @MainActor in
                 let request = MKLocalSearch.Request()
                 request.naturalLanguageQuery = query

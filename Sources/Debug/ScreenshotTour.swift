@@ -42,6 +42,8 @@ final class TourDriver {
     var hubPush: HubDestination?
     /// Pushes Trails & Parks, then the trail card for the first Apple Maps result for this search.
     var hubPlaceQuery: String?
+    /// Types this into the Trails & Parks search field.
+    var nearbyQuery: String?
     /// Opens the trail card for the first Apple Maps result for this search.
     var showPlaceQuery: String?
     var nearbyFilter: String?
@@ -225,6 +227,14 @@ enum ScreenshotTour {
         },
         Step(name: "03-trails", wait: 8) { _, _ in TourDriver.shared.hubPush = .trails },
         Step(name: "03b-trail-card", wait: 10) { _, _ in TourDriver.shared.hubPlaceQuery = "Oak Ridges Trail Happy Valley" },
+        Step(name: "03c-search", wait: 3) { _, _ in
+            TourDriver.shared.hubPlaceQuery = nil
+            TourDriver.shared.nearbyQuery = nil
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                TourDriver.shared.nearbyQuery = "side"
+            }
+        },
         Step(name: "04-history", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .history },
         Step(name: "05-stats", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .stats },
         Step(name: "06-settings", wait: 2.5) { _, _ in TourDriver.shared.hubPush = .settings },
