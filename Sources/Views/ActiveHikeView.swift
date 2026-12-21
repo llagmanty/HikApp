@@ -9,6 +9,7 @@ struct ActiveHikeView: View {
     @EnvironmentObject var weatherManager: WeatherManager
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var isFollowing = true
     @State private var completedSession: HikingSession?
@@ -29,7 +30,8 @@ struct ActiveHikeView: View {
                 currentLocation: recorder.currentLocation,
                 isFollowing: $isFollowing,
                 units: units,
-                style: mapStyle
+                style: mapStyle,
+                drawsRoute: scenePhase != .background
             )
             .ignoresSafeArea()
 
@@ -156,7 +158,7 @@ struct ActiveHikeView: View {
             }
 
             ElevationProfileChart(
-                profile: RouteGeometry.profile(of: recorder.points, maxPoints: 80),
+                profile: recorder.liveProfile,
                 units: units,
                 compact: true
             )

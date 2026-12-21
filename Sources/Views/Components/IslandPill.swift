@@ -97,7 +97,7 @@ struct IslandPill: View {
 
     /// The effort of the latest stretch of the route, as coloured on the map.
     private var currentEffort: Effort? {
-        EffortProfile(points: recorder.points).latest
+        recorder.latestEffort
     }
 
     private func effortColor(_ effort: Effort?) -> Color {

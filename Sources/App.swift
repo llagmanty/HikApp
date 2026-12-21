@@ -47,7 +47,7 @@ struct HikApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             // Save the session in progress whenever the app leaves the screen.
-            if phase != .active { recorder.saveCheckpoint() }
+            if phase != .active { recorder.saveCheckpoint(wait: true) }
         }
     }
 }

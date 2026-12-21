@@ -91,3 +91,31 @@ struct HistoryTests {
         #expect(try context.fetchCount(FetchDescriptor<Session>()) == 0)
     }
 }
+
+@Suite("Route thumbnail")
+struct RouteShapeTests {
+    @Test func keepsSegmentsAndFitsTheUnitSquare() {
+        var points: [TrackPoint] = []
+        for i in 0..<2_000 {
+            let segment = i < 1_000 ? 0 : 1
+            points.append(TrackPoint(CLLocation(latitude: 43 + Double(i) * 0.00001, longitude: -79 + Double(i % 50) * 0.00001),
+                                     segment: segment))
+        }
+        let shape = RouteShape(points: points)
+        #expect(shape.lines.count == 2)
+        let all = shape.lines.flatMap { $0 }
+        // Thinned to a few hundred points, never thousands.
+        #expect(all.count <= RouteShape.maximumPoints + 4)
+        #expect(all.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.y) })
+        // The first and last point of each segment are kept.
+        #expect(shape.lines.allSatisfy { $0.count > 2 })
+    }
+
+    @Test func decodesStoredRoute() throws {
+        let points = [TrackPoint(CLLocation(latitude: 43.0, longitude: -79.0), segment: 0),
+                      TrackPoint(CLLocation(latitude: 43.001, longitude: -79.001), segment: 0)]
+        let shape = RouteShape(routeData: try JSONEncoder().encode(points))
+        #expect(shape.lines == [[CGPoint(x: shape.lines[0][0].x, y: shape.lines[0][0].y), shape.lines[0][1]]])
+        #expect(RouteShape(routeData: Data()).lines.isEmpty)
+    }
+}

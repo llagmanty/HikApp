@@ -106,11 +106,15 @@ struct HistoryView: View {
 struct HistoryRow: View {
     let session: Session
     @AppStorage(UnitSystem.storageKey) private var units: UnitSystem = .automatic
+    @State private var shape: RouteShape?
 
     var body: some View {
         HStack(spacing: 14) {
-            RouteThumbnail(points: session.route)
+            RouteThumbnail(shape: shape ?? RouteShapeCache.shared.cached(session.id))
                 .frame(width: 52, height: 52)
+                .task(id: session.id) {
+                    shape = await RouteShapeCache.shared.shape(for: session.id, routeData: session.routeData)
+                }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(session.startDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
@@ -135,30 +139,80 @@ struct HistoryRow: View {
     }
 }
 
+/// A route's outline for a thumbnail: each pause segment as points in a unit square, proportions kept.
+/// At most a couple of hundred points, however long the route.
+nonisolated struct RouteShape: Sendable {
+    var lines: [[CGPoint]]
+
+    static let maximumPoints = 240
+
+    init(points: [TrackPoint]) {
+        guard points.count > 1,
+              let minLat = points.map(\.latitude).min(), let maxLat = points.map(\.latitude).max(),
+              let minLon = points.map(\.longitude).min(), let maxLon = points.map(\.longitude).max() else {
+            lines = []
+            return
+        }
+        // Longitude degrees shrink away from the equator.
+        let lonScale = cos(((minLat + maxLat) / 2) * .pi / 180)
+        let width = max((maxLon - minLon) * lonScale, 1e-9), height = max(maxLat - minLat, 1e-9)
+        let scale = 1 / max(width, height)
+        let offsetX = (1 - width * scale) / 2, offsetY = (1 - height * scale) / 2
+        let step = max(1, points.count / Self.maximumPoints)
+        var result: [[CGPoint]] = []
+        var lastSegment: Int?
+        for (index, point) in points.enumerated() {
+            let isNewSegment = point.segment != lastSegment
+            // Keep every step-th point, and always the first and last of each segment.
+            let isLastOfSegment = index == points.count - 1 || points[index + 1].segment != point.segment
+            guard isNewSegment || isLastOfSegment || index % step == 0 else { continue }
+            let position = CGPoint(x: offsetX + (point.longitude - minLon) * lonScale * scale,
+                                   y: offsetY + (maxLat - point.latitude) * scale)
+            if isNewSegment { result.append([position]) } else { result[result.count - 1].append(position) }
+            lastSegment = point.segment
+        }
+        lines = result
+    }
+
+    /// Decodes a stored route (`Session.routeData`) and outlines it.
+    init(routeData: Data) {
+        self.init(points: (try? JSONDecoder().decode([TrackPoint].self, from: routeData)) ?? [])
+    }
+}
+
+/// Outlines for the History list, worked out once per session away from the main thread and kept
+/// in memory while the app runs (a saved route never changes).
+final class RouteShapeCache {
+    static let shared = RouteShapeCache()
+    private var shapes: [UUID: RouteShape] = [:]
+
+    func cached(_ id: UUID) -> RouteShape? { shapes[id] }
+
+    func shape(for id: UUID, routeData: Data) async -> RouteShape {
+        if let shape = shapes[id] { return shape }
+        let shape = await Task.detached(priority: .userInitiated) { RouteShape(routeData: routeData) }.value
+        shapes[id] = shape
+        return shape
+    }
+}
+
 /// The route's shape, drawn from the stored points. No map tiles, so nothing is fetched.
 struct RouteThumbnail: View {
-    let points: [TrackPoint]
+    let shape: RouteShape?
 
     var body: some View {
         Canvas { context, size in
+            guard let shape, !shape.lines.isEmpty else { return }
             let inset: CGFloat = 8
-            let lats = points.map(\.latitude), lons = points.map(\.longitude)
-            guard points.count > 1, let minLat = lats.min(), let maxLat = lats.max(),
-                  let minLon = lons.min(), let maxLon = lons.max() else { return }
-            // Keep the shape's proportions (longitude degrees shrink away from the equator).
-            let lonScale = cos(((minLat + maxLat) / 2) * .pi / 180)
-            let width = max((maxLon - minLon) * lonScale, 1e-9), height = max(maxLat - minLat, 1e-9)
-            let scale = min((size.width - 2 * inset) / width, (size.height - 2 * inset) / height)
-            let offsetX = (size.width - width * scale) / 2, offsetY = (size.height - height * scale) / 2
-            func position(_ p: TrackPoint) -> CGPoint {
-                CGPoint(x: offsetX + (p.longitude - minLon) * lonScale * scale,
-                        y: offsetY + (maxLat - p.latitude) * scale)
-            }
+            let side = min(size.width, size.height) - 2 * inset
+            let originX = (size.width - side) / 2, originY = (size.height - side) / 2
             var path = Path()
-            var lastSegment: Int?
-            for point in points {
-                if point.segment == lastSegment { path.addLine(to: position(point)) } else { path.move(to: position(point)) }
-                lastSegment = point.segment
+            for line in shape.lines {
+                guard let first = line.first else { continue }
+                path.move(to: CGPoint(x: originX + first.x * side, y: originY + first.y * side))
+                for point in line.dropFirst() {
+                    path.addLine(to: CGPoint(x: originX + point.x * side, y: originY + point.y * side))
+                }
             }
             context.stroke(path, with: .color(Palette.accent.opacity(0.3)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             context.stroke(path, with: .color(Palette.primary), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))

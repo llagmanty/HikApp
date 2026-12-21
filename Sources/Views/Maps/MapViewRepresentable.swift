@@ -422,6 +422,11 @@ struct MapViewRepresentable: UIViewRepresentable {
     @Binding var isFollowing: Bool
     var units: UnitSystem = .automatic
     var style: MapStyleSetting = .satellite
+    /// False while the app is in the background (screen locked): the route is redrawn on return.
+    var drawsRoute = true
+
+    /// Redrawing the route replaces every line and marker, so it is done at most this often.
+    static let minimumRedrawInterval: TimeInterval = 4
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -467,19 +472,15 @@ struct MapViewRepresentable: UIViewRepresentable {
         }
         #endif
 
-        // Redraw only when the route changed. Pauses leave a gap; each stretch takes its effort colour.
-        guard coordinator.drawnPointCount != points.count else { return }
-        coordinator.drawnPointCount = points.count
-        // Until GPS shows the user, keep the route in view.
-        if !replaying, map.userLocation.location == nil, points.count > 1 {
-            let coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-            let rect = MKPolyline(coordinates: coords, count: coords.count).boundingMapRect
-            map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 160, left: 50, bottom: 300, right: 50), animated: false)
+        // Redraw only when the route changed, and not more often than every few seconds (each new point
+        // would otherwise replace every line on the map). The first draw and a change of look are immediate.
+        guard drawsRoute, coordinator.drawnPointCount != points.count else { return }
+        let wait = coordinator.lastRouteDraw.map { Self.minimumRedrawInterval - Date().timeIntervalSince($0) } ?? 0
+        if !replaying, coordinator.drawnPointCount > 1, wait > 0 {
+            coordinator.scheduleRouteDraw(on: map, after: wait)
+            return
         }
-        let latest = MapLook.draw(points: points, on: map, dark: dark, style: style, units: units, finished: false)
-        coordinator.latestEffort = latest
-        coordinator.positionView?.effort = latest
-        coordinator.updateArrow(in: map)
+        coordinator.drawRoute(on: map, replaying: replaying)
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -513,6 +514,8 @@ struct MapViewRepresentable: UIViewRepresentable {
         var appliedStyle: MapStyleSetting?
         private var centeredOnce = false
         var drawnPointCount = -1
+        var lastRouteDraw: Date?
+        private var pendingRouteDraw = false
         var latestEffort: Effort?
         weak var positionView: NavigationArrowView?
         #if DEBUG && targetEnvironment(simulator)
@@ -521,6 +524,37 @@ struct MapViewRepresentable: UIViewRepresentable {
 
         init(parent: MapViewRepresentable) {
             self.parent = parent
+        }
+
+        /// Draws the route as it is now. Pauses leave a gap; each stretch takes its effort colour.
+        func drawRoute(on map: MKMapView, replaying: Bool) {
+            let points = parent.points
+            drawnPointCount = points.count
+            lastRouteDraw = .now
+            // Until GPS shows the user, keep the route in view.
+            if !replaying, map.userLocation.location == nil, points.count > 1 {
+                let coords = points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                let rect = MKPolyline(coordinates: coords, count: coords.count).boundingMapRect
+                map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 160, left: 50, bottom: 300, right: 50), animated: false)
+            }
+            let latest = MapLook.draw(points: points, on: map, dark: appliedDark ?? true, style: parent.style,
+                                      units: parent.units, finished: false)
+            latestEffort = latest
+            positionView?.effort = latest
+            updateArrow(in: map)
+        }
+
+        /// Draws once the interval has passed, with the newest points, so the last stretch is never left off.
+        func scheduleRouteDraw(on map: MKMapView, after delay: TimeInterval) {
+            guard !pendingRouteDraw else { return }
+            pendingRouteDraw = true
+            Task { @MainActor [weak self, weak map] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, let map else { return }
+                self.pendingRouteDraw = false
+                guard self.parent.drawsRoute, self.drawnPointCount != self.parent.points.count else { return }
+                self.drawRoute(on: map, replaying: false)
+            }
         }
 
         func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {

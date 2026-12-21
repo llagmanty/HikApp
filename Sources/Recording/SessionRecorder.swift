@@ -30,6 +30,11 @@ final class SessionRecorder {
     private(set) var steps = 0
     private(set) var elevation = ElevationTracker(threshold: ElevationTracker.barometerThreshold)
     private(set) var usesBarometer = CMAltimeter.isRelativeAltitudeAvailable()
+    /// The effort of the latest stretch, for the island and the position arrow. Worked out once per
+    /// new point, not on every redraw (it walks the whole route).
+    private(set) var latestEffort: Effort?
+    /// The elevation profile so far, for the recording panel. Also updated once per new point.
+    private(set) var liveProfile: [ProfilePoint] = []
     private var pausedDuration: TimeInterval = 0
     private var pausedSince: Date?
     private var segment = 0
@@ -71,6 +76,8 @@ final class SessionRecorder {
         let now = Date()
         startDate = now
         points = []
+        latestEffort = nil
+        liveProfile = []
         distance = 0
         steps = 0
         stepsBeforeCurrentRun = 0
@@ -115,14 +122,14 @@ final class SessionRecorder {
         let end = pausedSince ?? Date()
         let session = makeSession(start: startDate, end: end, activeDuration: activeDuration(at: end))
         stopAll()
-        SessionCheckpointStore.delete(at: checkpointURL)
+        deleteCheckpoint()
         return session
     }
 
     /// Ends without keeping anything.
     func discard() {
         stopAll()
-        SessionCheckpointStore.delete(at: checkpointURL)
+        deleteCheckpoint()
     }
 
     private func stopAll() {
@@ -138,6 +145,8 @@ final class SessionRecorder {
         state = .idle
         startDate = nil
         points = []
+        latestEffort = nil
+        liveProfile = []
         currentLocation = nil
         distance = 0
         steps = 0
@@ -175,6 +184,8 @@ final class SessionRecorder {
             distance += moved
         }
         points.append(TrackPoint(location, segment: segment))
+        latestEffort = EffortProfile(points: points).latest
+        liveProfile = RouteGeometry.profile(of: points, maxPoints: 80)
 
         // Without a barometer, fall back to GPS altitude when it is reasonably precise.
         if !usesBarometer, location.verticalAccuracy > 0, location.verticalAccuracy <= 20 {
@@ -230,7 +241,13 @@ final class SessionRecorder {
         }
     }
 
-    func saveCheckpoint() {
+    /// Checkpoints are written one after another on this queue, away from the main thread
+    /// (a long route is a large file). Deleting goes through it too, so a late write never brings
+    /// a finished session back.
+    private static let checkpointQueue = DispatchQueue(label: "HikApp.checkpoint", qos: .utility)
+
+    /// Saves the session in progress. `wait` blocks until it is written (when the app is leaving the foreground).
+    func saveCheckpoint(wait: Bool = false) {
         guard let startDate, state != .idle else { return }
         let checkpoint = SessionCheckpoint(
             startDate: startDate,
@@ -242,7 +259,19 @@ final class SessionRecorder {
             elevation: elevation,
             usesBarometer: usesBarometer
         )
-        try? SessionCheckpointStore.save(checkpoint, to: checkpointURL)
+        let url = checkpointURL
+        let write: @Sendable () -> Void = { try? SessionCheckpointStore.save(checkpoint, to: url) }
+        if wait {
+            Self.checkpointQueue.sync(execute: write)
+        } else {
+            Self.checkpointQueue.async(execute: write)
+        }
+    }
+
+    /// Removes the checkpoint after any write still on its way.
+    private func deleteCheckpoint() {
+        let url = checkpointURL
+        Self.checkpointQueue.sync { SessionCheckpointStore.delete(at: url) }
     }
 
     // MARK: - Recovery
@@ -264,7 +293,7 @@ final class SessionRecorder {
         session.recordedElevationLoss = checkpoint.elevation.loss
         session.activeDuration = checkpoint.activeDuration
         session.steps = checkpoint.steps
-        SessionCheckpointStore.delete(at: checkpointURL)
+        deleteCheckpoint()
         return session
     }
 

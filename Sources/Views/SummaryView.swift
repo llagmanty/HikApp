@@ -176,13 +176,20 @@ struct SessionDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var showDeleteConfirm = false
+    /// The stored route, decoded once (not again when the Hike/Walk tag changes).
+    @State private var summary: HikingSession?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 SessionKindPicker(kind: $session.kind)
                     .padding(.horizontal)
-                SummaryContent(session: session.summary, kind: session.kind)
+                if let summary {
+                    SummaryContent(session: summary, kind: session.kind)
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: 240)
+                }
                 if session.healthWorkoutID != nil {
                     Label("Saved to Apple Health", systemImage: "heart.text.square")
                         .font(.footnote)
@@ -192,6 +199,9 @@ struct SessionDetailView: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 24)
+        }
+        .task(id: session.id) {
+            if summary == nil { summary = session.summary }
         }
         .navigationTitle(session.startDate.formatted(date: .abbreviated, time: .shortened))
         .navigationBarTitleDisplayMode(.inline)

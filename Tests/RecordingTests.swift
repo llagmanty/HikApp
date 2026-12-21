@@ -224,3 +224,20 @@ struct BearingTests {
         #expect(abs(RouteGeometry.bearing(from: here, to: west) - 270) < 0.5)
     }
 }
+
+@Suite("Recorder")
+@MainActor
+struct SessionRecorderTests {
+    @Test func checkpointIsWrittenAndRemovedInOrder() throws {
+        let url = URL.temporaryDirectory.appendingPathComponent("recorder-\(UUID().uuidString).json")
+        let recorder = SessionRecorder(checkpointURL: url)
+        recorder.start()
+        recorder.saveCheckpoint()
+        recorder.saveCheckpoint(wait: true)
+        #expect(SessionCheckpointStore.load(from: url) != nil)
+        recorder.discard()
+        // A write still queued must not bring the checkpoint back after it was deleted.
+        #expect(SessionCheckpointStore.load(from: url) == nil)
+        #expect(recorder.liveProfile.isEmpty && recorder.latestEffort == nil)
+    }
+}
