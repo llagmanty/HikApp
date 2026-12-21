@@ -23,6 +23,7 @@ struct HomeView: View {
     @State private var precipitation = PrecipitationManager.shared
     @AppStorage(PrecipitationManager.homeKey) private var precipitationOnHome = true
     @State private var precipitationHour = 0
+    @Environment(\.scenePhase) private var scenePhase
     /// The map follows you until you move it; Re-centre brings it back.
     @State private var mapFollowing = true
     /// Trails and parks from Apple Maps: the Nearby list, the place the map flies to, and the place
@@ -45,6 +46,7 @@ struct HomeView: View {
                               isFollowing: $mapFollowing, focus: focusPlace,
                               savedTrails: trailStore.trails, focusTrail: shownTrail,
                               precipitation: showsPrecipitation ? precipitation.forecast : nil,
+                              precipitationPlays: precipitationVisible,
                               onPrecipitationHour: { precipitationHour = $0 }) { place in
                 selectedPlace = place
             }
@@ -139,7 +141,8 @@ struct HomeView: View {
                 try? await Task.sleep(for: .seconds(60))
                 guard let loc = locationManager.currentLocation else { continue }
                 await weatherManager.fetchIfNeeded(for: loc)
-                if precipitationOnHome { await precipitation.loadIfNeeded(center: loc.coordinate) }
+                // Not while a session is recording: the map is hidden and the battery matters more.
+                if precipitationOnHome, !showingActiveHike { await precipitation.loadIfNeeded(center: loc.coordinate) }
             }
         }
         // The first precipitation forecast as soon as the location is known.
@@ -334,6 +337,13 @@ struct HomeView: View {
             : "Now"
         let snowOnly = forecast.snow.joined().allSatisfy { $0 }
         return .init(time: time, label: snowOnly ? "Snow" : "Rain", wet: true)
+    }
+
+    /// Whether the Home map is in view, for the precipitation animation: not while a session, the
+    /// hub or another sheet covers it, or the app is in the background.
+    private var precipitationVisible: Bool {
+        scenePhase == .active && !showingActiveHike && !showingHub && !showingHistory && !showingSettings
+            && !showingStats && !showingNearby && selectedPlace == nil && recoveredSession == nil
     }
 
     /// The precipitation animation shows on Home when Weather and "Show on Home map" are on.

@@ -435,15 +435,15 @@ struct OpenTrailDetailView: View {
 
     enum PreviewState {
         case loading
-        case loaded([[[Double]]])
+        /// The route, already in effort colours (worked out once, not on every redraw).
+        case loaded([TrailRun], TrailEffort.Basis)
         case failed
     }
 
     private var saved: SavedTrail? { store.trails.first { $0.id == trail.id } }
 
-    private var previewLines: [[[Double]]]? {
-        if let saved { return saved.lines }
-        if case .loaded(let lines) = preview { return lines }
+    private var previewRuns: (runs: [TrailRun], basis: TrailEffort.Basis)? {
+        if case .loaded(let runs, let basis) = preview { return (runs, basis) }
         return nil
     }
 
@@ -451,8 +451,8 @@ struct OpenTrailDetailView: View {
         List {
             Section {
                 Group {
-                    if let lines = previewLines {
-                        TrailPreviewMap(runs: TrailEffort.runs(lines: lines, rating: trail.rating))
+                    if let preview = previewRuns {
+                        TrailPreviewMap(runs: preview.runs)
                     } else if case .failed = preview {
                         VStack(spacing: 8) {
                             Image(systemName: "map")
@@ -476,8 +476,8 @@ struct OpenTrailDetailView: View {
                 .listRowInsets(EdgeInsets())
                 .accessibilityLabel("Route preview of \(trail.name)")
             } footer: {
-                if let lines = previewLines {
-                    TrailEffortLegend(basis: TrailEffort.basis(lines: lines, rating: trail.rating))
+                if let preview = previewRuns {
+                    TrailEffortLegend(basis: preview.basis)
                 }
             }
             .listRowBackground(Color.cardBackground)
@@ -547,7 +547,7 @@ struct OpenTrailDetailView: View {
         .topoBackground(opacity: 0.25)
         .navigationTitle(trail.name)
         .navigationBarTitleDisplayMode(.inline)
-        .task { if saved == nil { await loadPreview() } }
+        .task { await loadPreview() }
         #if DEBUG && targetEnvironment(simulator)
         .onChange(of: TourDriver.shared.downloadOpenTrail) { _, go in
             if go, saved == nil { Task { await download() } }
@@ -555,13 +555,29 @@ struct OpenTrailDetailView: View {
         #endif
     }
 
+    /// The downloaded route if it's kept, otherwise a simplified one fetched for the preview.
     private func loadPreview() async {
+        let rating = trail.rating
+        if let saved {
+            let lines = saved.lines
+            preview = await Self.colour(lines, rating: rating)
+            return
+        }
         preview = .loading
         do {
-            preview = .loaded(try await OpenTrailService.route(trail, simplified: true))
+            let lines = try await OpenTrailService.route(trail, simplified: true)
+            preview = await Self.colour(lines, rating: rating)
         } catch {
             preview = .failed
         }
+    }
+
+    /// Effort colours for a route, worked out off the main thread (a long trail has thousands of points).
+    private static func colour(_ lines: [[[Double]]], rating: TrailRating?) async -> PreviewState {
+        let (runs, basis) = await Task.detached(priority: .userInitiated) {
+            (TrailEffort.runs(lines: lines, rating: rating), TrailEffort.basis(lines: lines, rating: rating))
+        }.value
+        return .loaded(runs, basis)
     }
 
     private func download() async {

@@ -8,7 +8,9 @@ import WeatherKit
 /// WeatherKit has no radar or map images, so HikApp asks it for the hourly forecast at a 5 × 5 grid
 /// of points about 7.5 km apart (30 km square, centred on you) and draws the map itself, blending
 /// between points. Coarse, but every value is Apple's forecast.
-nonisolated struct PrecipitationForecast: Sendable {
+/// Immutable once made; the images are drawn when it's made, which for a loaded forecast is off
+/// the main thread, so showing it never stalls the map.
+nonisolated struct PrecipitationForecast: @unchecked Sendable {
     /// Points per side.
     static let gridSize = 5
     /// Distance between neighbouring points.
@@ -23,6 +25,17 @@ nonisolated struct PrecipitationForecast: Sendable {
     let amounts: [[Float]]
     /// For each hour, whether each point's precipitation is snow or sleet.
     let snow: [[Bool]]
+    /// One map image per hour (see `image(amounts:snow:size:)`).
+    let images: [CGImage]
+
+    init(center: CLLocationCoordinate2D, loadedAt: Date, dates: [Date], amounts: [[Float]], snow: [[Bool]]) {
+        self.center = center
+        self.loadedAt = loadedAt
+        self.dates = dates
+        self.amounts = amounts
+        self.snow = snow
+        images = zip(amounts, snow).compactMap { Self.image(amounts: $0, snow: $1, size: 128) }
+    }
 
     /// South-west and north-east corners of the area drawn (half a cell beyond the outer points).
     var bounds: (southWest: CLLocationCoordinate2D, northEast: CLLocationCoordinate2D) {
@@ -134,11 +147,8 @@ nonisolated struct PrecipitationForecast: Sendable {
 
     // MARK: - Drawing
 
-    /// One image per hour: the grid blended smoothly between points, coloured like a weather map
+    /// One hour's image: the grid blended smoothly between points, coloured like a weather map
     /// (greens to red for rain, blues for snow), transparent where it's dry.
-    func images(size: Int = 128) -> [CGImage] {
-        zip(amounts, snow).compactMap { Self.image(amounts: $0, snow: $1, size: size) }
-    }
 
     static func image(amounts: [Float], snow: [Bool], size: Int) -> CGImage? {
         let n = gridSize

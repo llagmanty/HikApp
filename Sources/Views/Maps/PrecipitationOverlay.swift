@@ -20,7 +20,7 @@ nonisolated final class PrecipitationOverlay: NSObject, MKOverlay {
         let a = MKMapPoint(bounds.southWest), b = MKMapPoint(bounds.northEast)
         boundingMapRect = MKMapRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
         coordinate = forecast.center
-        images = forecast.images()
+        images = forecast.images
         loadedAt = forecast.loadedAt
     }
 
@@ -81,10 +81,14 @@ final class PrecipitationAnimator {
         }
     }
 
+    /// Redraws a second. The cross-fade between hours stays smooth at this rate, and each redraw
+    /// repaints the overlay's map tiles, so fewer is kinder to the battery.
+    static let framesPerSecond = 12.0
+
     func play() {
         guard !isPlaying, let overlay, overlay.images.count > 1 else { return }
         isPlaying = true
-        let step = 1.0 / 20
+        let step = 1.0 / Self.framesPerSecond
         timer = Timer.scheduledTimer(withTimeInterval: step, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick(step) }
         }

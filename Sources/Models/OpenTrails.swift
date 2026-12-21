@@ -163,6 +163,16 @@ nonisolated enum OpenTrailService {
     /// Trails within `radius` of `center` from every source, nearest first. A source that fails is
     /// left out rather than failing the whole list.
     static func nearby(center: CLLocationCoordinate2D, radius: CLLocationDistance) async -> (trails: [OpenTrail], failed: [TrailSource]) {
+        // The same list for the same area within 15 minutes (opening Trails & Parks again, or a
+        // trail's card), instead of asking the services again.
+        let key = NearbyCache.key(center: center, radius: radius)
+        if let cached = await NearbyCache.shared.get(key) { return (cached, []) }
+        let result = await lookUp(center: center, radius: radius)
+        if result.failed.isEmpty { await NearbyCache.shared.set(key, result.trails) }
+        return result
+    }
+
+    private static func lookUp(center: CLLocationCoordinate2D, radius: CLLocationDistance) async -> (trails: [OpenTrail], failed: [TrailSource]) {
         await withTaskGroup(of: (TrailSource, [OpenTrail]?).self) { group in
             for source in TrailSource.allCases {
                 group.addTask { (source, try? await list(source, center: center, radius: radius)) }
@@ -440,4 +450,25 @@ nonisolated enum TrailEffort {
 
 private extension Array where Element == Double {
     nonisolated subscript(safe index: Int) -> Double? { indices.contains(index) ? self[index] : nil }
+}
+
+/// Nearby trail lists kept in memory for 15 minutes, keyed by the area (centre rounded to about
+/// 100 m, and the radius). Never written to disk.
+actor NearbyCache {
+    static let shared = NearbyCache()
+    private var entries: [String: (date: Date, trails: [OpenTrail])] = [:]
+
+    static func key(center: CLLocationCoordinate2D, radius: CLLocationDistance) -> String {
+        String(format: "%.3f,%.3f,%.0f", center.latitude, center.longitude, radius)
+    }
+
+    func get(_ key: String) -> [OpenTrail]? {
+        guard let entry = entries[key], Date().timeIntervalSince(entry.date) < 900 else { return nil }
+        return entry.trails
+    }
+
+    func set(_ key: String, _ trails: [OpenTrail]) {
+        entries = entries.filter { Date().timeIntervalSince($0.value.date) < 900 }
+        entries[key] = (Date(), trails)
+    }
 }

@@ -21,6 +21,9 @@ struct HomeMapBackground: UIViewRepresentable {
     var focusTrail: SavedTrail?
     /// Rain and snow for the next 12 hours, animated over the map (nil: none).
     var precipitation: PrecipitationForecast?
+    /// False while Home is covered (a session, the hub, a sheet) or the app isn't active: the
+    /// animation stops, so it doesn't redraw the map where nobody sees it.
+    var precipitationPlays = true
     /// The hour the animation is showing, for the label on Home.
     var onPrecipitationHour: (Int) -> Void = { _ in }
     var onSelect: (MKMapItem?) -> Void = { _ in }
@@ -82,10 +85,14 @@ struct HomeMapBackground: UIViewRepresentable {
                 map.addOverlay(overlay, level: .aboveRoads)
                 coordinator.drawnTrails = nil  // trails go back on top of it
                 coordinator.animator.progress = 0
-                if !UIAccessibility.isReduceMotionEnabled { coordinator.animator.play() }
             } else {
                 coordinator.animator.overlay = nil
             }
+        }
+        if precipitationPlays, !UIAccessibility.isReduceMotionEnabled {
+            coordinator.animator.play()
+        } else {
+            coordinator.animator.pause()
         }
         let trailIDs = savedTrails.map(\.id)
         if coordinator.drawnTrails != trailIDs {
